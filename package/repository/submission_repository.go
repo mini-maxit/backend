@@ -32,27 +32,11 @@ type SubmissionRepository interface {
 	// taskID (optional) narrows to one task, userSearch matches the submitter's name/surname,
 	// taskSearch matches the task title or ID.
 	GetAllForContest(db database.Database, contestID int64, taskID *int64, limit, offset int, sort, userSearch, taskSearch string) ([]models.Submission, int64, error)
-	// GetAllByUserForContest returns all submissions by a user for a specific contest. The submissions are paginated.
-	GetAllByUserForContest(db database.Database, userID, contestID int64, limit, offset int, sort string) ([]models.Submission, int64, error)
-	// GetAllByUserForTask returns all submissions by a user for a specific task. The submissions are paginated.
-	GetAllByUserForTask(db database.Database, userID, taskID int64, limit, offset int, sort string) ([]models.Submission, int64, error)
-	// GetAllByUserForContestAndTask returns all submissions by a user for a specific contest and task. The submissions are paginated.
-	GetAllByUserForContestAndTask(db database.Database, userID, contestID, taskID int64, limit, offset int, sort string) ([]models.Submission, int64, error)
+	// GetAllByUserFiltered returns a user's submissions narrowed by filter. The submissions are paginated.
+	GetAllByUserFiltered(db database.Database, userID int64, filter SubmissionFilter, limit, offset int, sort string) ([]models.Submission, int64, error)
 	// GetAllForTeacher returns all submissions for a teacher, this includes submissions for tasks created by this teacher.
 	// The submissions are paginated.
 	GetAllForTeacher(db database.Database, currentUserID int64, limit, offset int, sort string) ([]models.Submission, int64, error)
-	// GetAllByUserForTeacher returns all submissions by a specific user, filtered to only include submissions
-	// for tasks created by the teacher. The submissions are paginated.
-	GetAllByUserForTeacher(db database.Database, userID, teacherID int64, limit, offset int, sort string) ([]models.Submission, int64, error)
-	// GetAllByUserForTaskByTeacher returns all submissions by a user for a specific task,
-	// filtered to only include submissions where the teacher created the task. The submissions are paginated.
-	GetAllByUserForTaskByTeacher(db database.Database, userID, taskID, teacherID int64, limit, offset int, sort string) ([]models.Submission, int64, error)
-	// GetAllByUserForContestByTeacher returns all submissions by a user for a specific contest,
-	// filtered to only include submissions where the teacher created the contest or the task. The submissions are paginated.
-	GetAllByUserForContestByTeacher(db database.Database, userID, contestID, teacherID int64, limit, offset int, sort string) ([]models.Submission, int64, error)
-	// GetAllByUserForContestAndTaskByTeacher returns all submissions by a user for a specific contest and task,
-	// filtered to only include submissions where the teacher created the contest or the task. The submissions are paginated.
-	GetAllByUserForContestAndTaskByTeacher(db database.Database, userID, contestID, taskID, teacherID int64, limit, offset int, sort string) ([]models.Submission, int64, error)
 	// GetLatestSubmissionForTaskByUser returns the latest submission for a task by a user.
 	GetLatestForTaskByUser(db database.Database, taskID, userID int64) (*models.Submission, error)
 	// Get returns a submission by its ID.
@@ -574,295 +558,56 @@ func (us *submissionRepository) GetAllForContest(
 	return submissions, totalCount, nil
 }
 
-func (us *submissionRepository) GetAllByUserForContest(
-	db database.Database,
-	userID, contestID int64,
-	limit, offset int,
-	sort string,
-) ([]models.Submission, int64, error) {
-	tx := db.GetInstance()
-	submissions := []models.Submission{}
-	var totalCount int64
-
-	// Get total count first
-	err := tx.Model(&models.Submission{}).
-		Where("user_id = ? AND contest_id = ?", userID, contestID).
-		Count(&totalCount).Error
-	if err != nil {
-		return nil, 0, err
-	}
-
-	// Apply pagination and get results
-	tx, err = utils.ApplyPaginationAndSort(tx, limit, offset, sort)
-	if err != nil {
-		return nil, 0, err
-	}
-
-	err = tx.Model(&models.Submission{}).
-		Preload("Language").
-		Preload("Task").
-		Preload("User").
-		Preload("Result").
-		Preload("Result.TestResults").
-		Where("user_id = ? AND contest_id = ?", userID, contestID).
-		Find(&submissions).Error
-
-	if err != nil {
-		return nil, 0, err
-	}
-	return submissions, totalCount, nil
+// SubmissionFilter narrows GetAllByUserFiltered. Nil fields are not applied.
+type SubmissionFilter struct {
+	ContestID *int64
+	TaskID    *int64
+	// TeacherID, when set, keeps only submissions to tasks or contests the teacher has access to.
+	TeacherID *int64
 }
 
-func (us *submissionRepository) GetAllByUserForTask(
+func (us *submissionRepository) GetAllByUserFiltered(
 	db database.Database,
-	userID, taskID int64,
+	userID int64,
+	filter SubmissionFilter,
 	limit, offset int,
 	sort string,
 ) ([]models.Submission, int64, error) {
 	tx := db.GetInstance()
-	submissions := []models.Submission{}
+	scope := func(q *gorm.DB) *gorm.DB {
+		q = q.Where("submissions.user_id = ?", userID)
+		if filter.ContestID != nil {
+			q = q.Where("submissions.contest_id = ?", *filter.ContestID)
+		}
+		if filter.TaskID != nil {
+			q = q.Where("submissions.task_id = ?", *filter.TaskID)
+		}
+		if filter.TeacherID != nil {
+			q = q.Joins(fmt.Sprintf("JOIN %s ON tasks.id = submissions.task_id", database.ResolveTableName(tx, &models.Task{}))).
+				Where(taskOrContestAccessSQL(tx, "tasks.id", "submissions.contest_id"), *filter.TeacherID, *filter.TeacherID)
+		}
+		return q
+	}
+
 	var totalCount int64
+	if err := tx.Model(&models.Submission{}).Scopes(scope).Count(&totalCount).Error; err != nil {
+		return nil, 0, err
+	}
 
-	// Get total count first
-	err := tx.Model(&models.Submission{}).
-		Where("user_id = ? AND task_id = ?", userID, taskID).
-		Count(&totalCount).Error
+	tx, err := utils.ApplyPaginationAndSort(tx, limit, offset, sort)
 	if err != nil {
 		return nil, 0, err
 	}
 
-	// Apply pagination and get results
-	tx, err = utils.ApplyPaginationAndSort(tx, limit, offset, sort)
-	if err != nil {
-		return nil, 0, err
-	}
-
+	submissions := []models.Submission{}
 	err = tx.Model(&models.Submission{}).
 		Preload("Language").
 		Preload("Task").
 		Preload("User").
 		Preload("Result").
 		Preload("Result.TestResults").
-		Where("user_id = ? AND task_id = ?", userID, taskID).
+		Scopes(scope).
 		Find(&submissions).Error
-
-	if err != nil {
-		return nil, 0, err
-	}
-	return submissions, totalCount, nil
-}
-
-func (us *submissionRepository) GetAllByUserForContestAndTask(
-	db database.Database,
-	userID, contestID, taskID int64,
-	limit, offset int,
-	sort string,
-) ([]models.Submission, int64, error) {
-	tx := db.GetInstance()
-	submissions := []models.Submission{}
-	var totalCount int64
-
-	// Get total count first
-	err := tx.Model(&models.Submission{}).
-		Where("user_id = ? AND contest_id = ? AND task_id = ?", userID, contestID, taskID).
-		Count(&totalCount).Error
-	if err != nil {
-		return nil, 0, err
-	}
-
-	// Apply pagination and get results
-	tx, err = utils.ApplyPaginationAndSort(tx, limit, offset, sort)
-	if err != nil {
-		return nil, 0, err
-	}
-
-	err = tx.Model(&models.Submission{}).
-		Preload("Language").
-		Preload("Task").
-		Preload("User").
-		Preload("Result").
-		Preload("Result.TestResults").
-		Where("user_id = ? AND contest_id = ? AND task_id = ?", userID, contestID, taskID).
-		Find(&submissions).Error
-
-	if err != nil {
-		return nil, 0, err
-	}
-	return submissions, totalCount, nil
-}
-
-func (us *submissionRepository) GetAllByUserForTeacher(
-	db database.Database,
-	userID, teacherID int64,
-	limit, offset int,
-	sort string,
-) ([]models.Submission, int64, error) {
-	tx := db.GetInstance()
-	submissions := []models.Submission{}
-	var totalCount int64
-
-	// Get total count first
-	err := tx.Model(&models.Submission{}).
-		Joins(fmt.Sprintf("JOIN %s ON tasks.id = submissions.task_id", database.ResolveTableName(tx, &models.Task{}))).
-		Joins(fmt.Sprintf("LEFT JOIN %s ON contests.id = submissions.contest_id", database.ResolveTableName(tx, &models.Contest{}))).
-		Where("submissions.user_id = ?", userID).
-		Where(taskOrContestAccessSQL(tx, "tasks.id", "submissions.contest_id"), teacherID, teacherID).
-		Count(&totalCount).Error
-	if err != nil {
-		return nil, 0, err
-	}
-
-	// Apply pagination and get results
-	tx, err = utils.ApplyPaginationAndSort(tx, limit, offset, sort)
-	if err != nil {
-		return nil, 0, err
-	}
-
-	err = tx.Model(&models.Submission{}).
-		Preload("Language").
-		Preload("Task").
-		Preload("User").
-		Preload("Result").
-		Preload("Result.TestResults").
-		Joins(fmt.Sprintf("JOIN %s ON tasks.id = submissions.task_id", database.ResolveTableName(tx, &models.Task{}))).
-		Joins(fmt.Sprintf("LEFT JOIN %s ON contests.id = submissions.contest_id", database.ResolveTableName(tx, &models.Contest{}))).
-		Where("submissions.user_id = ?", userID).
-		Where(taskOrContestAccessSQL(tx, "tasks.id", "submissions.contest_id"), teacherID, teacherID).
-		Find(&submissions).Error
-
-	if err != nil {
-		return nil, 0, err
-	}
-	return submissions, totalCount, nil
-}
-
-func (us *submissionRepository) GetAllByUserForTaskByTeacher(
-	db database.Database,
-	userID, taskID, teacherID int64,
-	limit, offset int,
-	sort string,
-) ([]models.Submission, int64, error) {
-	tx := db.GetInstance()
-	submissions := []models.Submission{}
-	var totalCount int64
-
-	// Get total count first
-	err := tx.Model(&models.Submission{}).
-		Joins(fmt.Sprintf("JOIN %s ON tasks.id = submissions.task_id", database.ResolveTableName(tx, &models.Task{}))).
-		Where("submissions.user_id = ? AND submissions.task_id = ?", userID, taskID).
-		Where(hasAccessSQL(tx, types.ResourceTypeTask, "tasks.id"), teacherID).
-		Count(&totalCount).Error
-	if err != nil {
-		return nil, 0, err
-	}
-
-	// Apply pagination and get results
-	tx, err = utils.ApplyPaginationAndSort(tx, limit, offset, sort)
-	if err != nil {
-		return nil, 0, err
-	}
-
-	err = tx.Model(&models.Submission{}).
-		Preload("Language").
-		Preload("Task").
-		Preload("User").
-		Preload("Result").
-		Preload("Result.TestResults").
-		Joins(fmt.Sprintf("JOIN %s ON tasks.id = submissions.task_id", database.ResolveTableName(tx, &models.Task{}))).
-		Where("submissions.user_id = ? AND submissions.task_id = ?", userID, taskID).
-		Where(hasAccessSQL(tx, types.ResourceTypeTask, "tasks.id"), teacherID).
-		Find(&submissions).Error
-
-	if err != nil {
-		return nil, 0, err
-	}
-	return submissions, totalCount, nil
-}
-
-func (us *submissionRepository) GetAllByUserForContestByTeacher(
-	db database.Database,
-	userID, contestID, teacherID int64,
-	limit, offset int,
-	sort string,
-) ([]models.Submission, int64, error) {
-	tx := db.GetInstance()
-	submissions := []models.Submission{}
-	var totalCount int64
-
-	// Get total count first
-	err := tx.Model(&models.Submission{}).
-		Joins(fmt.Sprintf("JOIN %s ON tasks.id = submissions.task_id", database.ResolveTableName(tx, &models.Task{}))).
-		Joins(fmt.Sprintf("JOIN %s ON contests.id = submissions.contest_id", database.ResolveTableName(tx, &models.Contest{}))).
-		Where("submissions.user_id = ? AND submissions.contest_id = ?", userID, contestID).
-		Where(taskOrContestAccessSQL(tx, "tasks.id", "contests.id"), teacherID, teacherID).
-		Count(&totalCount).Error
-	if err != nil {
-		return nil, 0, err
-	}
-
-	// Apply pagination and get results
-	tx, err = utils.ApplyPaginationAndSort(tx, limit, offset, sort)
-	if err != nil {
-		return nil, 0, err
-	}
-
-	err = tx.Model(&models.Submission{}).
-		Preload("Language").
-		Preload("Task").
-		Preload("User").
-		Preload("Result").
-		Preload("Result.TestResults").
-		Joins(fmt.Sprintf("JOIN %s ON tasks.id = submissions.task_id", database.ResolveTableName(tx, &models.Task{}))).
-		Joins(fmt.Sprintf("JOIN %s ON contests.id = submissions.contest_id", database.ResolveTableName(tx, &models.Contest{}))).
-		Where("submissions.user_id = ? AND submissions.contest_id = ?", userID, contestID).
-		Where(taskOrContestAccessSQL(tx, "tasks.id", "contests.id"), teacherID, teacherID).
-		Find(&submissions).Error
-
-	if err != nil {
-		return nil, 0, err
-	}
-	return submissions, totalCount, nil
-}
-
-func (us *submissionRepository) GetAllByUserForContestAndTaskByTeacher(
-	db database.Database,
-	userID, contestID, taskID, teacherID int64,
-	limit, offset int,
-	sort string,
-) ([]models.Submission, int64, error) {
-	tx := db.GetInstance()
-	submissions := []models.Submission{}
-	var totalCount int64
-
-	// Get total count first
-	err := tx.Model(&models.Submission{}).
-		Joins(fmt.Sprintf("JOIN %s ON tasks.id = submissions.task_id", database.ResolveTableName(tx, &models.Task{}))).
-		Joins(fmt.Sprintf("JOIN %s ON contests.id = submissions.contest_id", database.ResolveTableName(tx, &models.Contest{}))).
-		Where("submissions.user_id = ? AND submissions.contest_id = ? AND submissions.task_id = ?", userID, contestID, taskID).
-		Where(taskOrContestAccessSQL(tx, "tasks.id", "contests.id"), teacherID, teacherID).
-		Count(&totalCount).Error
-	if err != nil {
-		return nil, 0, err
-	}
-
-	// Apply pagination and get results
-	tx, err = utils.ApplyPaginationAndSort(tx, limit, offset, sort)
-	if err != nil {
-		return nil, 0, err
-	}
-
-	err = tx.Model(&models.Submission{}).
-		Preload("Language").
-		Preload("Task").
-		Preload("User").
-		Preload("Result").
-		Preload("Result.TestResults").
-		Joins(fmt.Sprintf("JOIN %s ON tasks.id = submissions.task_id", database.ResolveTableName(tx, &models.Task{}))).
-		Joins(fmt.Sprintf("JOIN %s ON contests.id = submissions.contest_id", database.ResolveTableName(tx, &models.Contest{}))).
-		Where("submissions.user_id = ? AND submissions.contest_id = ? AND submissions.task_id = ?", userID, contestID, taskID).
-		Where(taskOrContestAccessSQL(tx, "tasks.id", "contests.id"), teacherID, teacherID).
-		Find(&submissions).Error
-
 	if err != nil {
 		return nil, 0, err
 	}

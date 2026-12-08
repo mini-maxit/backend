@@ -248,116 +248,20 @@ func (mr *MockSubmissionRepositoryMockRecorder) GetAllByUser(db, userID, limit, 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAllByUser", reflect.TypeOf((*MockSubmissionRepository)(nil).GetAllByUser), db, userID, limit, offset, sort)
 }
 
-// GetAllByUserForContest mocks base method.
-func (m *MockSubmissionRepository) GetAllByUserForContest(db database.Database, userID, contestID int64, limit, offset int, sort string) ([]models.Submission, int64, error) {
+// GetAllByUserFiltered mocks base method.
+func (m *MockSubmissionRepository) GetAllByUserFiltered(db database.Database, userID int64, filter repository.SubmissionFilter, limit, offset int, sort string) ([]models.Submission, int64, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetAllByUserForContest", db, userID, contestID, limit, offset, sort)
+	ret := m.ctrl.Call(m, "GetAllByUserFiltered", db, userID, filter, limit, offset, sort)
 	ret0, _ := ret[0].([]models.Submission)
 	ret1, _ := ret[1].(int64)
 	ret2, _ := ret[2].(error)
 	return ret0, ret1, ret2
 }
 
-// GetAllByUserForContest indicates an expected call of GetAllByUserForContest.
-func (mr *MockSubmissionRepositoryMockRecorder) GetAllByUserForContest(db, userID, contestID, limit, offset, sort any) *gomock.Call {
+// GetAllByUserFiltered indicates an expected call of GetAllByUserFiltered.
+func (mr *MockSubmissionRepositoryMockRecorder) GetAllByUserFiltered(db, userID, filter, limit, offset, sort any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAllByUserForContest", reflect.TypeOf((*MockSubmissionRepository)(nil).GetAllByUserForContest), db, userID, contestID, limit, offset, sort)
-}
-
-// GetAllByUserForContestAndTask mocks base method.
-func (m *MockSubmissionRepository) GetAllByUserForContestAndTask(db database.Database, userID, contestID, taskID int64, limit, offset int, sort string) ([]models.Submission, int64, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetAllByUserForContestAndTask", db, userID, contestID, taskID, limit, offset, sort)
-	ret0, _ := ret[0].([]models.Submission)
-	ret1, _ := ret[1].(int64)
-	ret2, _ := ret[2].(error)
-	return ret0, ret1, ret2
-}
-
-// GetAllByUserForContestAndTask indicates an expected call of GetAllByUserForContestAndTask.
-func (mr *MockSubmissionRepositoryMockRecorder) GetAllByUserForContestAndTask(db, userID, contestID, taskID, limit, offset, sort any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAllByUserForContestAndTask", reflect.TypeOf((*MockSubmissionRepository)(nil).GetAllByUserForContestAndTask), db, userID, contestID, taskID, limit, offset, sort)
-}
-
-// GetAllByUserForContestAndTaskByTeacher mocks base method.
-func (m *MockSubmissionRepository) GetAllByUserForContestAndTaskByTeacher(db database.Database, userID, contestID, taskID, teacherID int64, limit, offset int, sort string) ([]models.Submission, int64, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetAllByUserForContestAndTaskByTeacher", db, userID, contestID, taskID, teacherID, limit, offset, sort)
-	ret0, _ := ret[0].([]models.Submission)
-	ret1, _ := ret[1].(int64)
-	ret2, _ := ret[2].(error)
-	return ret0, ret1, ret2
-}
-
-// GetAllByUserForContestAndTaskByTeacher indicates an expected call of GetAllByUserForContestAndTaskByTeacher.
-func (mr *MockSubmissionRepositoryMockRecorder) GetAllByUserForContestAndTaskByTeacher(db, userID, contestID, taskID, teacherID, limit, offset, sort any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAllByUserForContestAndTaskByTeacher", reflect.TypeOf((*MockSubmissionRepository)(nil).GetAllByUserForContestAndTaskByTeacher), db, userID, contestID, taskID, teacherID, limit, offset, sort)
-}
-
-// GetAllByUserForContestByTeacher mocks base method.
-func (m *MockSubmissionRepository) GetAllByUserForContestByTeacher(db database.Database, userID, contestID, teacherID int64, limit, offset int, sort string) ([]models.Submission, int64, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetAllByUserForContestByTeacher", db, userID, contestID, teacherID, limit, offset, sort)
-	ret0, _ := ret[0].([]models.Submission)
-	ret1, _ := ret[1].(int64)
-	ret2, _ := ret[2].(error)
-	return ret0, ret1, ret2
-}
-
-// GetAllByUserForContestByTeacher indicates an expected call of GetAllByUserForContestByTeacher.
-func (mr *MockSubmissionRepositoryMockRecorder) GetAllByUserForContestByTeacher(db, userID, contestID, teacherID, limit, offset, sort any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAllByUserForContestByTeacher", reflect.TypeOf((*MockSubmissionRepository)(nil).GetAllByUserForContestByTeacher), db, userID, contestID, teacherID, limit, offset, sort)
-}
-
-// GetAllByUserForTask mocks base method.
-func (m *MockSubmissionRepository) GetAllByUserForTask(db database.Database, userID, taskID int64, limit, offset int, sort string) ([]models.Submission, int64, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetAllByUserForTask", db, userID, taskID, limit, offset, sort)
-	ret0, _ := ret[0].([]models.Submission)
-	ret1, _ := ret[1].(int64)
-	ret2, _ := ret[2].(error)
-	return ret0, ret1, ret2
-}
-
-// GetAllByUserForTask indicates an expected call of GetAllByUserForTask.
-func (mr *MockSubmissionRepositoryMockRecorder) GetAllByUserForTask(db, userID, taskID, limit, offset, sort any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAllByUserForTask", reflect.TypeOf((*MockSubmissionRepository)(nil).GetAllByUserForTask), db, userID, taskID, limit, offset, sort)
-}
-
-// GetAllByUserForTaskByTeacher mocks base method.
-func (m *MockSubmissionRepository) GetAllByUserForTaskByTeacher(db database.Database, userID, taskID, teacherID int64, limit, offset int, sort string) ([]models.Submission, int64, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetAllByUserForTaskByTeacher", db, userID, taskID, teacherID, limit, offset, sort)
-	ret0, _ := ret[0].([]models.Submission)
-	ret1, _ := ret[1].(int64)
-	ret2, _ := ret[2].(error)
-	return ret0, ret1, ret2
-}
-
-// GetAllByUserForTaskByTeacher indicates an expected call of GetAllByUserForTaskByTeacher.
-func (mr *MockSubmissionRepositoryMockRecorder) GetAllByUserForTaskByTeacher(db, userID, taskID, teacherID, limit, offset, sort any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAllByUserForTaskByTeacher", reflect.TypeOf((*MockSubmissionRepository)(nil).GetAllByUserForTaskByTeacher), db, userID, taskID, teacherID, limit, offset, sort)
-}
-
-// GetAllByUserForTeacher mocks base method.
-func (m *MockSubmissionRepository) GetAllByUserForTeacher(db database.Database, userID, teacherID int64, limit, offset int, sort string) ([]models.Submission, int64, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetAllByUserForTeacher", db, userID, teacherID, limit, offset, sort)
-	ret0, _ := ret[0].([]models.Submission)
-	ret1, _ := ret[1].(int64)
-	ret2, _ := ret[2].(error)
-	return ret0, ret1, ret2
-}
-
-// GetAllByUserForTeacher indicates an expected call of GetAllByUserForTeacher.
-func (mr *MockSubmissionRepositoryMockRecorder) GetAllByUserForTeacher(db, userID, teacherID, limit, offset, sort any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAllByUserForTeacher", reflect.TypeOf((*MockSubmissionRepository)(nil).GetAllByUserForTeacher), db, userID, teacherID, limit, offset, sort)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAllByUserFiltered", reflect.TypeOf((*MockSubmissionRepository)(nil).GetAllByUserFiltered), db, userID, filter, limit, offset, sort)
 }
 
 // GetAllForContest mocks base method.

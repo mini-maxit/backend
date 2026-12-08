@@ -1002,3 +1002,37 @@ func TestGetGroups(t *testing.T) {
 		require.ErrorIs(t, err, errors.ErrInvalidData)
 	})
 }
+
+func TestGetAllFiltered(t *testing.T) {
+	params := schemas.PaginationParams{Limit: 10, Offset: 0, Sort: testSortBySubmittedAtDesc}
+
+	t.Run("Teacher viewing another user is scoped by TeacherID", func(t *testing.T) {
+		setup := setupSubmissionServiceTest(t)
+		defer setup.ctrl.Finish()
+		teacher := &schemas.User{ID: 5, Role: testRoleTeacher}
+		userID, taskID := int64(7), int64(3)
+		setup.accessControlService.EXPECT().
+			CanUserAccess(gomock.Any(), types.ResourceTypeTask, taskID, teacher, types.PermissionEdit).Return(nil)
+		setup.submissionRepository.EXPECT().
+			GetAllByUserFiltered(gomock.Any(), userID, repository.SubmissionFilter{TaskID: &taskID, TeacherID: &teacher.ID}, 10, 0, testSortBySubmittedAtDesc).
+			Return([]models.Submission{}, int64(0), nil)
+
+		_, err := setup.service.GetAll(nil, teacher, &userID, &taskID, nil, params)
+		require.NoError(t, err)
+	})
+
+	t.Run("Admin viewing another user is not scoped", func(t *testing.T) {
+		setup := setupSubmissionServiceTest(t)
+		defer setup.ctrl.Finish()
+		admin := &schemas.User{ID: 1, Role: testRoleAdmin}
+		userID, contestID := int64(7), int64(4)
+		setup.accessControlService.EXPECT().
+			CanUserAccess(gomock.Any(), types.ResourceTypeContest, contestID, admin, types.PermissionEdit).Return(nil)
+		setup.submissionRepository.EXPECT().
+			GetAllByUserFiltered(gomock.Any(), userID, repository.SubmissionFilter{ContestID: &contestID}, 10, 0, testSortBySubmittedAtDesc).
+			Return([]models.Submission{}, int64(0), nil)
+
+		_, err := setup.service.GetAll(nil, admin, &userID, nil, &contestID, params)
+		require.NoError(t, err)
+	})
+}
