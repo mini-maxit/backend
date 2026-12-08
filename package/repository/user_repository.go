@@ -3,7 +3,7 @@ package repository
 import (
 	"github.com/mini-maxit/backend/internal/database"
 	"github.com/mini-maxit/backend/package/domain/models"
-	"github.com/mini-maxit/backend/package/domain/schemas"
+	"github.com/mini-maxit/backend/package/domain/types"
 	"github.com/mini-maxit/backend/package/utils"
 	"gorm.io/gorm"
 )
@@ -16,7 +16,7 @@ type UserRepository interface {
 	// GetAll returns users matching the optional search (name, surname, email) and role filters,
 	// with pagination, sorting and the total count of matching users
 	// When deleted is true only soft-deleted users are returned, otherwise only active ones.
-	GetAll(db database.Database, pagination schemas.PaginationParams, search, role string, deleted bool) ([]models.User, int64, error)
+	GetAll(db database.Database, pagination types.PaginationParams, search, role string, deleted bool) ([]models.User, int64, error)
 	// Get returns a user by ID
 	Get(db database.Database, userID int64) (*models.User, error)
 	// GetByEmail returns a user by email
@@ -61,7 +61,7 @@ func (ur *userRepository) GetByEmail(db database.Database, email string) (*model
 	return user, nil
 }
 
-func (ur *userRepository) GetAll(db database.Database, pagination schemas.PaginationParams, search, role string, deleted bool) ([]models.User, int64, error) {
+func (ur *userRepository) GetAll(db database.Database, pagination types.PaginationParams, search, role string, deleted bool) ([]models.User, int64, error) {
 	tx := db.GetInstance()
 	users := &[]models.User{}
 	var totalCount int64

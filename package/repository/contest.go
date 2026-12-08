@@ -6,7 +6,6 @@ import (
 
 	"github.com/mini-maxit/backend/internal/database"
 	"github.com/mini-maxit/backend/package/domain/models"
-	"github.com/mini-maxit/backend/package/domain/schemas"
 	"github.com/mini-maxit/backend/package/domain/types"
 	"github.com/mini-maxit/backend/package/utils"
 	"gorm.io/gorm"
@@ -32,12 +31,12 @@ type ContestRepository interface {
 	// GetWithCreator retrieves a contest by ID with preloaded creator and stats
 	GetWithCreator(db database.Database, contestID int64) (*models.ParticipantContestStats, *models.User, error)
 	// GetAll retrieves all contests with pagination and sorting
-	GetAll(db database.Database, pagination schemas.PaginationParams) ([]models.Contest, error)
+	GetAll(db database.Database, pagination types.PaginationParams) ([]models.Contest, error)
 	// GetAllForCreator retrieves all contests created by a specific user with pagination and sorting
-	GetAllForCreator(db database.Database, creatorID int64, pagination schemas.PaginationParams) ([]ContestDetailed, int64, error)
+	GetAllForCreator(db database.Database, creatorID int64, pagination types.PaginationParams) ([]ContestDetailed, int64, error)
 	// GetAllForCollaborator retrieves all contests where the user has any access control entry (collaborator) with pagination and sorting.
 	// When all is true, every contest is returned and contests without an entry for the user get "owner" permission (admin view).
-	GetAllForCollaborator(db database.Database, userID int64, all bool, pagination schemas.PaginationParams) ([]models.ManagedContest, int64, error)
+	GetAllForCollaborator(db database.Database, userID int64, all bool, pagination types.PaginationParams) ([]models.ManagedContest, int64, error)
 	// Edit updates a contest
 	Edit(db database.Database, contestID int64, updates map[string]any) (*models.Contest, error)
 	// EditWithStats updates a contest and returns it with participant and task counts
@@ -49,13 +48,13 @@ type ContestRepository interface {
 	// GetTasksForContest retrieves all tasks assigned to a contest
 	GetTasksForContest(db database.Database, contestID int64) ([]models.Task, error)
 	// GetContestTasksWithSettings retrieves contest-task relations with timing flags and associated task (paginated)
-	GetContestTasksWithSettings(db database.Database, contestID int64, pagination schemas.PaginationParams, search string) ([]models.ContestTask, int64, error)
+	GetContestTasksWithSettings(db database.Database, contestID int64, pagination types.PaginationParams, search string) ([]models.ContestTask, int64, error)
 	// GetStartedContestTasksWithSettings retrieves already-started contest-task relations with timing flags and associated task
 	GetStartedContestTasksWithSettings(db database.Database, contestID int64) ([]models.ContestTask, error)
 	// GetTasksForContestWithStats retrieves all tasks assigned to a contest with submission statistics for a user
 	GetTasksForContestWithStats(db database.Database, contestID, userID int64) ([]models.Task, error)
 	// GetAssignableTasks retrieves all tasks NOT assigned to a contest (paginated)
-	GetAssignableTasks(db database.Database, contestID int64, collaboratorID *int64, pagination schemas.PaginationParams, search string) ([]models.Task, int64, error)
+	GetAssignableTasks(db database.Database, contestID int64, collaboratorID *int64, pagination types.PaginationParams, search string) ([]models.Task, int64, error)
 	// GetContestsForUserWithStats retrieves contests with stats a user is participating in
 	GetContestsForUserWithStats(db database.Database, userID int64) ([]models.ParticipantContestStats, error)
 	// AddTasksToContest assigns tasks to a contest
@@ -87,17 +86,17 @@ type ContestRepository interface {
 	// GetGroupMembersForGroups retrieves members for a set of groups in a single query
 	GetGroupMembersForGroups(db database.Database, groupIDs []int64) (map[int64][]models.User, error)
 	// GetContestParticipants retrieves all effective participants of a contest (direct assignments and users in assigned groups)
-	GetContestParticipants(db database.Database, contestID int64, pagination schemas.PaginationParams) ([]models.User, int64, error)
+	GetContestParticipants(db database.Database, contestID int64, pagination types.PaginationParams) ([]models.User, int64, error)
 	// GetParticipantAccessSources returns, for each requested user, how they access the contest (direct assignment and/or assigned groups)
 	GetParticipantAccessSources(db database.Database, contestID int64, userIDs []int64) (map[int64]models.ParticipantAccessInfo, error)
 	// GetAssignableParticipants retrieves all users NOT assigned as participants to a contest with pagination
-	GetAssignableParticipants(db database.Database, contestID int64, pagination schemas.PaginationParams) ([]models.User, int64, error)
+	GetAssignableParticipants(db database.Database, contestID int64, pagination types.PaginationParams) ([]models.User, int64, error)
 	// AddParticipantsToContest adds multiple users as participants to a contest
 	AddParticipantsToContest(db database.Database, contestID int64, userIDs []int64) error
 	// RemoveParticipantsFromContest removes multiple users from contest participants
 	RemoveParticipantsFromContest(db database.Database, contestID int64, userIDs []int64) error
 	// GetPublicContests retrieves public contests (all statuses when status is empty) with stats and the user's registration state
-	GetPublicContests(db database.Database, userID int64, status types.ContestStatus, pagination schemas.PaginationParams) ([]models.PublicContest, int64, error)
+	GetPublicContests(db database.Database, userID int64, status types.ContestStatus, pagination types.PaginationParams) ([]models.PublicContest, int64, error)
 	// GetRegistrationRequest retrieves the user's registration request for a contest, or nil if there is none
 	GetRegistrationRequest(db database.Database, contestID, userID int64) (*models.ContestRegistrationRequest, error)
 	// CreateRegistrationRequest stores a new registration request
@@ -158,7 +157,7 @@ func (cr *contestRepository) GetDetailed(db database.Database, contestID int64) 
 	return &contest, nil
 }
 
-func (cr *contestRepository) GetAll(db database.Database, pagination schemas.PaginationParams) ([]models.Contest, error) {
+func (cr *contestRepository) GetAll(db database.Database, pagination types.PaginationParams) ([]models.Contest, error) {
 	tx := db.GetInstance()
 	var contests []models.Contest
 	tx, err := utils.ApplyPaginationAndSort(tx, pagination)
@@ -172,7 +171,7 @@ func (cr *contestRepository) GetAll(db database.Database, pagination schemas.Pag
 	return contests, nil
 }
 
-func (cr *contestRepository) GetAllForCreator(db database.Database, creatorID int64, pagination schemas.PaginationParams) ([]ContestDetailed, int64, error) {
+func (cr *contestRepository) GetAllForCreator(db database.Database, creatorID int64, pagination types.PaginationParams) ([]ContestDetailed, int64, error) {
 	tx := db.GetInstance()
 	var contests []ContestDetailed
 	var totalCount int64
@@ -200,7 +199,7 @@ func (cr *contestRepository) GetAllForCreator(db database.Database, creatorID in
 // GetAllForCollaborator retrieves all contests where the user has any access control entry (collaborator)
 // It returns contests with pagination and total count, including participant and task counts.
 // When all is true, every contest is returned; the user's own entry is used where present, otherwise "owner".
-func (cr *contestRepository) GetAllForCollaborator(db database.Database, userID int64, all bool, pagination schemas.PaginationParams) ([]models.ManagedContest, int64, error) {
+func (cr *contestRepository) GetAllForCollaborator(db database.Database, userID int64, all bool, pagination types.PaginationParams) ([]models.ManagedContest, int64, error) {
 	tx := db.GetInstance()
 	var contests []models.ManagedContest
 	var totalCount int64
@@ -260,7 +259,7 @@ func (cr *contestRepository) GetAllForCollaborator(db database.Database, userID 
 
 	return contests, totalCount, nil
 }
-func (cr *contestRepository) GetAllForCreatorWithStats(db database.Database, creatorID int64, pagination schemas.PaginationParams) ([]models.ContestWithStats, error) {
+func (cr *contestRepository) GetAllForCreatorWithStats(db database.Database, creatorID int64, pagination types.PaginationParams) ([]models.ContestWithStats, error) {
 	tx := db.GetInstance()
 	var contests []models.ContestWithStats
 
@@ -385,7 +384,7 @@ func (cr *contestRepository) IsUserParticipant(db database.Database, contestID i
 }
 
 // GetContestTasksWithSettings retrieves contest-task relations (with timing flags) and preloads the associated Task
-func (cr *contestRepository) GetContestTasksWithSettings(db database.Database, contestID int64, pagination schemas.PaginationParams, search string) ([]models.ContestTask, int64, error) {
+func (cr *contestRepository) GetContestTasksWithSettings(db database.Database, contestID int64, pagination types.PaginationParams, search string) ([]models.ContestTask, int64, error) {
 	tx := db.GetInstance()
 	var relations []models.ContestTask
 	var totalCount int64
@@ -491,7 +490,7 @@ func (cr *contestRepository) GetTasksForContestWithStats(db database.Database, c
 	return tasks, nil
 }
 
-func (cr *contestRepository) GetAssignableTasks(db database.Database, contestID int64, collaboratorID *int64, pagination schemas.PaginationParams, search string) ([]models.Task, int64, error) {
+func (cr *contestRepository) GetAssignableTasks(db database.Database, contestID int64, collaboratorID *int64, pagination types.PaginationParams, search string) ([]models.Task, int64, error) {
 	tx := db.GetInstance()
 	var tasks []models.Task
 	var totalCount int64
@@ -931,7 +930,7 @@ func (cr *contestRepository) GetAssignableGroups(db database.Database, contestID
 	return groups, nil
 }
 
-func (cr *contestRepository) GetContestParticipants(db database.Database, contestID int64, pagination schemas.PaginationParams) ([]models.User, int64, error) {
+func (cr *contestRepository) GetContestParticipants(db database.Database, contestID int64, pagination types.PaginationParams) ([]models.User, int64, error) {
 	tx := db.GetInstance()
 	var users []models.User
 	var totalCount int64
@@ -1028,7 +1027,7 @@ func (cr *contestRepository) GetParticipantAccessSources(db database.Database, c
 	return result, nil
 }
 
-func (cr *contestRepository) GetAssignableParticipants(db database.Database, contestID int64, pagination schemas.PaginationParams) ([]models.User, int64, error) {
+func (cr *contestRepository) GetAssignableParticipants(db database.Database, contestID int64, pagination types.PaginationParams) ([]models.User, int64, error) {
 	tx := db.GetInstance()
 	var users []models.User
 	var totalCount int64
@@ -1082,7 +1081,7 @@ func (cr *contestRepository) RemoveParticipantsFromContest(db database.Database,
 	return err
 }
 
-func (cr *contestRepository) GetPublicContests(db database.Database, userID int64, status types.ContestStatus, pagination schemas.PaginationParams) ([]models.PublicContest, int64, error) {
+func (cr *contestRepository) GetPublicContests(db database.Database, userID int64, status types.ContestStatus, pagination types.PaginationParams) ([]models.PublicContest, int64, error) {
 	tx := db.GetInstance()
 	contestParticipantTable := database.ResolveTableName(tx, &models.ContestParticipant{})
 	contestParticipantGroupTable := database.ResolveTableName(tx, &models.ContestParticipantGroup{})

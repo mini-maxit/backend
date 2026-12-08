@@ -1,10 +1,9 @@
 package schemas
 
-type PaginationParams struct {
-	Limit  int    `json:"limit" validate:"gte=1,lte=100"`
-	Offset int    `json:"offset" validate:"gte=0"`
-	Sort   string `json:"sort" validate:"omitempty,sort"`
-}
+import "github.com/mini-maxit/backend/package/domain/types"
+
+// PaginationParams is an alias so handlers and services keep using schemas.PaginationParams.
+type PaginationParams = types.PaginationParams
 
 // PaginationMetadata contains metadata about paginated results
 type PaginationMetadata struct {

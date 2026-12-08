@@ -15,7 +15,6 @@ import (
 
 	database "github.com/mini-maxit/backend/internal/database"
 	models "github.com/mini-maxit/backend/package/domain/models"
-	schemas "github.com/mini-maxit/backend/package/domain/schemas"
 	types "github.com/mini-maxit/backend/package/domain/types"
 	repository "github.com/mini-maxit/backend/package/repository"
 	gomock "go.uber.org/mock/gomock"
@@ -75,7 +74,7 @@ func (mr *MockAccessControlRepositoryMockRecorder) GetAccess(db, resourceType, r
 }
 
 // GetAssignableUsers mocks base method.
-func (m *MockAccessControlRepository) GetAssignableUsers(db database.Database, resourceType types.ResourceType, resourceID int64, pagination schemas.PaginationParams) ([]models.User, int64, error) {
+func (m *MockAccessControlRepository) GetAssignableUsers(db database.Database, resourceType types.ResourceType, resourceID int64, pagination types.PaginationParams) ([]models.User, int64, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetAssignableUsers", db, resourceType, resourceID, pagination)
 	ret0, _ := ret[0].([]models.User)
@@ -218,7 +217,7 @@ func (mr *MockSubmissionRepositoryMockRecorder) Get(db, submissionID any) *gomoc
 }
 
 // GetAll mocks base method.
-func (m *MockSubmissionRepository) GetAll(db database.Database, pagination schemas.PaginationParams) ([]models.Submission, int64, error) {
+func (m *MockSubmissionRepository) GetAll(db database.Database, pagination types.PaginationParams) ([]models.Submission, int64, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetAll", db, pagination)
 	ret0, _ := ret[0].([]models.Submission)
@@ -234,7 +233,7 @@ func (mr *MockSubmissionRepositoryMockRecorder) GetAll(db, pagination any) *gomo
 }
 
 // GetAllByUser mocks base method.
-func (m *MockSubmissionRepository) GetAllByUser(db database.Database, userID int64, pagination schemas.PaginationParams) ([]models.Submission, int64, error) {
+func (m *MockSubmissionRepository) GetAllByUser(db database.Database, userID int64, pagination types.PaginationParams) ([]models.Submission, int64, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetAllByUser", db, userID, pagination)
 	ret0, _ := ret[0].([]models.Submission)
@@ -250,7 +249,7 @@ func (mr *MockSubmissionRepositoryMockRecorder) GetAllByUser(db, userID, paginat
 }
 
 // GetAllByUserFiltered mocks base method.
-func (m *MockSubmissionRepository) GetAllByUserFiltered(db database.Database, userID int64, filter repository.SubmissionFilter, pagination schemas.PaginationParams) ([]models.Submission, int64, error) {
+func (m *MockSubmissionRepository) GetAllByUserFiltered(db database.Database, userID int64, filter repository.SubmissionFilter, pagination types.PaginationParams) ([]models.Submission, int64, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetAllByUserFiltered", db, userID, filter, pagination)
 	ret0, _ := ret[0].([]models.Submission)
@@ -266,7 +265,7 @@ func (mr *MockSubmissionRepositoryMockRecorder) GetAllByUserFiltered(db, userID,
 }
 
 // GetAllForContest mocks base method.
-func (m *MockSubmissionRepository) GetAllForContest(db database.Database, contestID int64, taskID *int64, pagination schemas.PaginationParams, userSearch, taskSearch string) ([]models.Submission, int64, error) {
+func (m *MockSubmissionRepository) GetAllForContest(db database.Database, contestID int64, taskID *int64, pagination types.PaginationParams, userSearch, taskSearch string) ([]models.Submission, int64, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetAllForContest", db, contestID, taskID, pagination, userSearch, taskSearch)
 	ret0, _ := ret[0].([]models.Submission)
@@ -282,7 +281,7 @@ func (mr *MockSubmissionRepositoryMockRecorder) GetAllForContest(db, contestID, 
 }
 
 // GetAllForGroup mocks base method.
-func (m *MockSubmissionRepository) GetAllForGroup(db database.Database, groupID int64, pagination schemas.PaginationParams) ([]models.Submission, int64, error) {
+func (m *MockSubmissionRepository) GetAllForGroup(db database.Database, groupID int64, pagination types.PaginationParams) ([]models.Submission, int64, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetAllForGroup", db, groupID, pagination)
 	ret0, _ := ret[0].([]models.Submission)
@@ -298,7 +297,7 @@ func (mr *MockSubmissionRepositoryMockRecorder) GetAllForGroup(db, groupID, pagi
 }
 
 // GetAllForTask mocks base method.
-func (m *MockSubmissionRepository) GetAllForTask(db database.Database, taskID int64, pagination schemas.PaginationParams) ([]models.Submission, int64, error) {
+func (m *MockSubmissionRepository) GetAllForTask(db database.Database, taskID int64, pagination types.PaginationParams) ([]models.Submission, int64, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetAllForTask", db, taskID, pagination)
 	ret0, _ := ret[0].([]models.Submission)
@@ -314,7 +313,7 @@ func (mr *MockSubmissionRepositoryMockRecorder) GetAllForTask(db, taskID, pagina
 }
 
 // GetAllForTaskByUser mocks base method.
-func (m *MockSubmissionRepository) GetAllForTaskByUser(db database.Database, taskID, userID int64, pagination schemas.PaginationParams) ([]models.Submission, int64, error) {
+func (m *MockSubmissionRepository) GetAllForTaskByUser(db database.Database, taskID, userID int64, pagination types.PaginationParams) ([]models.Submission, int64, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetAllForTaskByUser", db, taskID, userID, pagination)
 	ret0, _ := ret[0].([]models.Submission)
@@ -330,7 +329,7 @@ func (mr *MockSubmissionRepositoryMockRecorder) GetAllForTaskByUser(db, taskID, 
 }
 
 // GetAllForTeacher mocks base method.
-func (m *MockSubmissionRepository) GetAllForTeacher(db database.Database, currentUserID int64, pagination schemas.PaginationParams) ([]models.Submission, int64, error) {
+func (m *MockSubmissionRepository) GetAllForTeacher(db database.Database, currentUserID int64, pagination types.PaginationParams) ([]models.Submission, int64, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetAllForTeacher", db, currentUserID, pagination)
 	ret0, _ := ret[0].([]models.Submission)
@@ -635,7 +634,7 @@ func (mr *MockGroupRepositoryMockRecorder) Get(db, groupID any) *gomock.Call {
 }
 
 // GetAll mocks base method.
-func (m *MockGroupRepository) GetAll(db database.Database, pagination schemas.PaginationParams) ([]models.Group, error) {
+func (m *MockGroupRepository) GetAll(db database.Database, pagination types.PaginationParams) ([]models.Group, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetAll", db, pagination)
 	ret0, _ := ret[0].([]models.Group)
@@ -650,7 +649,7 @@ func (mr *MockGroupRepositoryMockRecorder) GetAll(db, pagination any) *gomock.Ca
 }
 
 // GetAllForTeacher mocks base method.
-func (m *MockGroupRepository) GetAllForTeacher(db database.Database, teacherID int64, pagination schemas.PaginationParams) ([]models.Group, error) {
+func (m *MockGroupRepository) GetAllForTeacher(db database.Database, teacherID int64, pagination types.PaginationParams) ([]models.Group, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetAllForTeacher", db, teacherID, pagination)
 	ret0, _ := ret[0].([]models.Group)
@@ -1149,7 +1148,7 @@ func (mr *MockTaskRepositoryMockRecorder) Get(db, taskID any) *gomock.Call {
 }
 
 // GetAllCreated mocks base method.
-func (m *MockTaskRepository) GetAllCreated(db database.Database, userID int64, pagination schemas.PaginationParams) ([]models.Task, int64, error) {
+func (m *MockTaskRepository) GetAllCreated(db database.Database, userID int64, pagination types.PaginationParams) ([]models.Task, int64, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetAllCreated", db, userID, pagination)
 	ret0, _ := ret[0].([]models.Task)
@@ -1165,7 +1164,7 @@ func (mr *MockTaskRepositoryMockRecorder) GetAllCreated(db, userID, pagination a
 }
 
 // GetAllForCollaborator mocks base method.
-func (m *MockTaskRepository) GetAllForCollaborator(db database.Database, userID int64, all bool, pagination schemas.PaginationParams) ([]models.ManagedTask, int64, error) {
+func (m *MockTaskRepository) GetAllForCollaborator(db database.Database, userID int64, all bool, pagination types.PaginationParams) ([]models.ManagedTask, int64, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetAllForCollaborator", db, userID, all, pagination)
 	ret0, _ := ret[0].([]models.ManagedTask)
@@ -1360,7 +1359,7 @@ func (mr *MockUserRepositoryMockRecorder) Get(db, userID any) *gomock.Call {
 }
 
 // GetAll mocks base method.
-func (m *MockUserRepository) GetAll(db database.Database, pagination schemas.PaginationParams, search, role string, deleted bool) ([]models.User, int64, error) {
+func (m *MockUserRepository) GetAll(db database.Database, pagination types.PaginationParams, search, role string, deleted bool) ([]models.User, int64, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetAll", db, pagination, search, role, deleted)
 	ret0, _ := ret[0].([]models.User)
@@ -1640,7 +1639,7 @@ func (mr *MockContestRepositoryMockRecorder) Get(db, contestID any) *gomock.Call
 }
 
 // GetAll mocks base method.
-func (m *MockContestRepository) GetAll(db database.Database, pagination schemas.PaginationParams) ([]models.Contest, error) {
+func (m *MockContestRepository) GetAll(db database.Database, pagination types.PaginationParams) ([]models.Contest, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetAll", db, pagination)
 	ret0, _ := ret[0].([]models.Contest)
@@ -1655,7 +1654,7 @@ func (mr *MockContestRepositoryMockRecorder) GetAll(db, pagination any) *gomock.
 }
 
 // GetAllForCollaborator mocks base method.
-func (m *MockContestRepository) GetAllForCollaborator(db database.Database, userID int64, all bool, pagination schemas.PaginationParams) ([]models.ManagedContest, int64, error) {
+func (m *MockContestRepository) GetAllForCollaborator(db database.Database, userID int64, all bool, pagination types.PaginationParams) ([]models.ManagedContest, int64, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetAllForCollaborator", db, userID, all, pagination)
 	ret0, _ := ret[0].([]models.ManagedContest)
@@ -1671,7 +1670,7 @@ func (mr *MockContestRepositoryMockRecorder) GetAllForCollaborator(db, userID, a
 }
 
 // GetAllForCreator mocks base method.
-func (m *MockContestRepository) GetAllForCreator(db database.Database, creatorID int64, pagination schemas.PaginationParams) ([]repository.ContestDetailed, int64, error) {
+func (m *MockContestRepository) GetAllForCreator(db database.Database, creatorID int64, pagination types.PaginationParams) ([]repository.ContestDetailed, int64, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetAllForCreator", db, creatorID, pagination)
 	ret0, _ := ret[0].([]repository.ContestDetailed)
@@ -1702,7 +1701,7 @@ func (mr *MockContestRepositoryMockRecorder) GetAssignableGroups(db, contestID a
 }
 
 // GetAssignableParticipants mocks base method.
-func (m *MockContestRepository) GetAssignableParticipants(db database.Database, contestID int64, pagination schemas.PaginationParams) ([]models.User, int64, error) {
+func (m *MockContestRepository) GetAssignableParticipants(db database.Database, contestID int64, pagination types.PaginationParams) ([]models.User, int64, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetAssignableParticipants", db, contestID, pagination)
 	ret0, _ := ret[0].([]models.User)
@@ -1718,7 +1717,7 @@ func (mr *MockContestRepositoryMockRecorder) GetAssignableParticipants(db, conte
 }
 
 // GetAssignableTasks mocks base method.
-func (m *MockContestRepository) GetAssignableTasks(db database.Database, contestID int64, collaboratorID *int64, pagination schemas.PaginationParams, search string) ([]models.Task, int64, error) {
+func (m *MockContestRepository) GetAssignableTasks(db database.Database, contestID int64, collaboratorID *int64, pagination types.PaginationParams, search string) ([]models.Task, int64, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetAssignableTasks", db, contestID, collaboratorID, pagination, search)
 	ret0, _ := ret[0].([]models.Task)
@@ -1749,7 +1748,7 @@ func (mr *MockContestRepositoryMockRecorder) GetContestGroups(db, contestID any)
 }
 
 // GetContestParticipants mocks base method.
-func (m *MockContestRepository) GetContestParticipants(db database.Database, contestID int64, pagination schemas.PaginationParams) ([]models.User, int64, error) {
+func (m *MockContestRepository) GetContestParticipants(db database.Database, contestID int64, pagination types.PaginationParams) ([]models.User, int64, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetContestParticipants", db, contestID, pagination)
 	ret0, _ := ret[0].([]models.User)
@@ -1780,7 +1779,7 @@ func (mr *MockContestRepositoryMockRecorder) GetContestTask(db, contestID, taskI
 }
 
 // GetContestTasksWithSettings mocks base method.
-func (m *MockContestRepository) GetContestTasksWithSettings(db database.Database, contestID int64, pagination schemas.PaginationParams, search string) ([]models.ContestTask, int64, error) {
+func (m *MockContestRepository) GetContestTasksWithSettings(db database.Database, contestID int64, pagination types.PaginationParams, search string) ([]models.ContestTask, int64, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetContestTasksWithSettings", db, contestID, pagination, search)
 	ret0, _ := ret[0].([]models.ContestTask)
@@ -1871,7 +1870,7 @@ func (mr *MockContestRepositoryMockRecorder) GetPendingRegistrationRequests(db, 
 }
 
 // GetPublicContests mocks base method.
-func (m *MockContestRepository) GetPublicContests(db database.Database, userID int64, status types.ContestStatus, pagination schemas.PaginationParams) ([]models.PublicContest, int64, error) {
+func (m *MockContestRepository) GetPublicContests(db database.Database, userID int64, status types.ContestStatus, pagination types.PaginationParams) ([]models.PublicContest, int64, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetPublicContests", db, userID, status, pagination)
 	ret0, _ := ret[0].([]models.PublicContest)

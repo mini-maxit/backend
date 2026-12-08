@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/go-playground/validator/v10"
-	"github.com/mini-maxit/backend/package/domain/schemas"
 	"github.com/mini-maxit/backend/package/domain/types"
 	"github.com/mini-maxit/backend/package/errors"
 	"gorm.io/gorm"
@@ -17,7 +16,7 @@ import (
 // ApplyPaginationAndSort applies pagination and sort to the query.
 //
 // Values recived are guaranteed to be valid by middleware, so no error checking is needed.
-func ApplyPaginationAndSort(tx *gorm.DB, pagination schemas.PaginationParams) (*gorm.DB, error) {
+func ApplyPaginationAndSort(tx *gorm.DB, pagination types.PaginationParams) (*gorm.DB, error) {
 	tx = tx.Limit(pagination.Limit)
 	tx = tx.Offset(pagination.Offset)
 
