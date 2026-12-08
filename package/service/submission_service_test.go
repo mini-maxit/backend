@@ -283,7 +283,7 @@ func TestGetAll(t *testing.T) {
 			user:   &schemas.User{Role: testRoleAdmin},
 			userID: nil,
 			expectedMethod: func() *gomock.Call {
-				return setup.submissionRepository.EXPECT().GetAll(gomock.Any(), 10, 0, testSortBySubmittedAtDesc).Return([]models.Submission{
+				return setup.submissionRepository.EXPECT().GetAll(gomock.Any(), schemas.PaginationParams{Limit: 10, Offset: 0, Sort: testSortBySubmittedAtDesc}).Return([]models.Submission{
 					{ID: 1, TaskID: 1, UserID: 1, Status: types.SubmissionStatusReceived},
 					{ID: 2, TaskID: 2, UserID: 2, Status: types.SubmissionStatusEvaluated},
 				}, int64(2), nil).Times(1)
@@ -307,7 +307,7 @@ func TestGetAll(t *testing.T) {
 			user:   &schemas.User{Role: testRoleTeacher, ID: 1},
 			userID: nil,
 			expectedMethod: func() *gomock.Call {
-				return setup.submissionRepository.EXPECT().GetAllForTeacher(gomock.Any(), int64(1), 10, 0, testSortBySubmittedAtDesc).Return(
+				return setup.submissionRepository.EXPECT().GetAllForTeacher(gomock.Any(), int64(1), schemas.PaginationParams{Limit: 10, Offset: 0, Sort: testSortBySubmittedAtDesc}).Return(
 					[]models.Submission{
 						{ID: 1, TaskID: 1, UserID: 1, Status: types.SubmissionStatusReceived},
 						{ID: 2, TaskID: 2, UserID: 2, Status: types.SubmissionStatusEvaluated},
@@ -332,7 +332,7 @@ func TestGetAll(t *testing.T) {
 			user:   &schemas.User{Role: testRoleStudent, ID: 1},
 			userID: nil,
 			expectedMethod: func() *gomock.Call {
-				return setup.submissionRepository.EXPECT().GetAllByUser(gomock.Any(), int64(1), 10, 0, testSortBySubmittedAtDesc).Return(
+				return setup.submissionRepository.EXPECT().GetAllByUser(gomock.Any(), int64(1), schemas.PaginationParams{Limit: 10, Offset: 0, Sort: testSortBySubmittedAtDesc}).Return(
 					[]models.Submission{
 						{ID: 1, TaskID: 1, UserID: 1, Status: types.SubmissionStatusReceived},
 					}, int64(1), nil).Times(1)
@@ -355,7 +355,7 @@ func TestGetAll(t *testing.T) {
 			user:   &schemas.User{Role: testRoleAdmin},
 			userID: nil,
 			expectedMethod: func() *gomock.Call {
-				return setup.submissionRepository.EXPECT().GetAll(gomock.Any(), 10, 0, testSortBySubmittedAtDesc).Return(
+				return setup.submissionRepository.EXPECT().GetAll(gomock.Any(), schemas.PaginationParams{Limit: 10, Offset: 0, Sort: testSortBySubmittedAtDesc}).Return(
 					nil, int64(0), gorm.ErrInvalidData,
 				).Times(1)
 			},
@@ -386,7 +386,7 @@ func TestGetAllSignedURLs(t *testing.T) {
 	setup := setupSubmissionServiceTest(t)
 	defer setup.ctrl.Finish()
 
-	setup.submissionRepository.EXPECT().GetAll(gomock.Any(), 10, 0, testSortBySubmittedAtDesc).Return([]models.Submission{
+	setup.submissionRepository.EXPECT().GetAll(gomock.Any(), schemas.PaginationParams{Limit: 10, Offset: 0, Sort: testSortBySubmittedAtDesc}).Return([]models.Submission{
 		{ID: 1, TaskID: 1, UserID: 1, Status: types.SubmissionStatusReceived, File: models.File{Path: "tasks/1/submissions/1/solution.py"}},
 		{ID: 2, TaskID: 2, UserID: 2, Status: types.SubmissionStatusEvaluated},
 	}, int64(2), nil).Times(1)
@@ -597,7 +597,7 @@ func TestSubmissionGetAllForUser(t *testing.T) {
 			{ID: 2, TaskID: 2, UserID: 1, Status: types.SubmissionStatusEvaluated},
 		}
 
-		setup.submissionRepository.EXPECT().GetAllByUser(gomock.Any(), int64(1), 10, 0, testSortBySubmittedAtDesc).Return(
+		setup.submissionRepository.EXPECT().GetAllByUser(gomock.Any(), int64(1), schemas.PaginationParams{Limit: 10, Offset: 0, Sort: testSortBySubmittedAtDesc}).Return(
 			expectedSubmissions, int64(len(expectedSubmissions)), nil,
 		).Times(1)
 
@@ -615,7 +615,7 @@ func TestSubmissionGetAllForUser(t *testing.T) {
 			{ID: 1, TaskID: 1, UserID: 1, Status: types.SubmissionStatusReceived},
 		}
 
-		setup.submissionRepository.EXPECT().GetAllByUser(gomock.Any(), int64(1), 10, 0, testSortBySubmittedAtDesc).Return(
+		setup.submissionRepository.EXPECT().GetAllByUser(gomock.Any(), int64(1), schemas.PaginationParams{Limit: 10, Offset: 0, Sort: testSortBySubmittedAtDesc}).Return(
 			expectedSubmissions, int64(len(expectedSubmissions)), nil,
 		).Times(1)
 
@@ -633,7 +633,7 @@ func TestSubmissionGetAllForUser(t *testing.T) {
 		expectedSubmissions := []models.Submission{
 			{ID: 1, TaskID: 1, UserID: 1, Status: types.SubmissionStatusReceived},
 		}
-		setup.submissionRepository.EXPECT().GetAllByUser(gomock.Any(), int64(1), 10, 0, testSortBySubmittedAtDesc).Return(
+		setup.submissionRepository.EXPECT().GetAllByUser(gomock.Any(), int64(1), schemas.PaginationParams{Limit: 10, Offset: 0, Sort: testSortBySubmittedAtDesc}).Return(
 			expectedSubmissions, int64(len(expectedSubmissions)), nil,
 		).Times(1)
 		paginationParams := schemas.PaginationParams{Limit: 10, Offset: 0, Sort: testSortBySubmittedAtDesc}
@@ -650,7 +650,7 @@ func TestSubmissionGetAllForUser(t *testing.T) {
 			{ID: 2, TaskID: 2, UserID: 1, Status: types.SubmissionStatusEvaluated},
 		}
 
-		setup.submissionRepository.EXPECT().GetAllByUser(gomock.Any(), int64(1), 10, 0, testSortBySubmittedAtDesc).Return(
+		setup.submissionRepository.EXPECT().GetAllByUser(gomock.Any(), int64(1), schemas.PaginationParams{Limit: 10, Offset: 0, Sort: testSortBySubmittedAtDesc}).Return(
 			expectedSubmissions, int64(len(expectedSubmissions)), nil,
 		).Times(1)
 		setup.accessControlService.EXPECT().CanUserAccess(gomock.Any(), types.ResourceTypeTask, gomock.Any(), gomock.Any(), types.PermissionEdit).Return(nil).Times(2)
@@ -671,7 +671,7 @@ func TestSubmissionGetAllForUser(t *testing.T) {
 			{ID: 3, TaskID: 3, UserID: 1, Status: types.SubmissionStatusReceived},
 		}
 
-		setup.submissionRepository.EXPECT().GetAllByUser(gomock.Any(), int64(1), 10, 0, testSortBySubmittedAtDesc).Return(
+		setup.submissionRepository.EXPECT().GetAllByUser(gomock.Any(), int64(1), schemas.PaginationParams{Limit: 10, Offset: 0, Sort: testSortBySubmittedAtDesc}).Return(
 			expectedSubmissions, int64(len(expectedSubmissions)), nil,
 		).Times(1)
 		// Adjacent rows without access: the old in-loop slices.Delete skipped the second one.
@@ -690,7 +690,7 @@ func TestSubmissionGetAllForUser(t *testing.T) {
 	})
 
 	t.Run("Error retrieving submissions", func(t *testing.T) {
-		setup.submissionRepository.EXPECT().GetAllByUser(gomock.Any(), int64(1), 10, 0, testSortBySubmittedAtDesc).Return(
+		setup.submissionRepository.EXPECT().GetAllByUser(gomock.Any(), int64(1), schemas.PaginationParams{Limit: 10, Offset: 0, Sort: testSortBySubmittedAtDesc}).Return(
 			nil, int64(0), gorm.ErrInvalidData,
 		).Times(1)
 
@@ -714,7 +714,7 @@ func TestGetAllForTask(t *testing.T) {
 			{ID: 2, TaskID: 1, UserID: 2, Status: types.SubmissionStatusEvaluated},
 		}
 
-		setup.submissionRepository.EXPECT().GetAllForTask(gomock.Any(), int64(1), 10, 0, testSortBySubmittedAtDesc).Return(
+		setup.submissionRepository.EXPECT().GetAllForTask(gomock.Any(), int64(1), schemas.PaginationParams{Limit: 10, Offset: 0, Sort: testSortBySubmittedAtDesc}).Return(
 			expectedSubmissions, int64(len(expectedSubmissions)), nil,
 		).Times(1)
 
@@ -736,7 +736,7 @@ func TestGetAllForTask(t *testing.T) {
 
 		setup.taskService.EXPECT().Get(gomock.Any(), gomock.Any(), int64(1)).Return(expectedTask, nil).Times(1)
 		setup.accessControlService.EXPECT().CanUserAccess(gomock.Any(), types.ResourceTypeTask, int64(1), gomock.Any(), types.PermissionEdit).Return(nil).Times(1)
-		setup.submissionRepository.EXPECT().GetAllForTask(gomock.Any(), int64(1), 10, 0, testSortBySubmittedAtDesc).Return(
+		setup.submissionRepository.EXPECT().GetAllForTask(gomock.Any(), int64(1), schemas.PaginationParams{Limit: 10, Offset: 0, Sort: testSortBySubmittedAtDesc}).Return(
 			expectedSubmissions, int64(len(expectedSubmissions)), nil,
 		).Times(1)
 
@@ -778,7 +778,7 @@ func TestGetAllForTask(t *testing.T) {
 		}
 
 		setup.userService.EXPECT().IsTaskAssignedToUser(gomock.Any(), int64(1), int64(1)).Return(true, nil).Times(1)
-		setup.submissionRepository.EXPECT().GetAllForTaskByUser(gomock.Any(), int64(1), int64(1), 10, 0, testSortBySubmittedAtDesc).Return(
+		setup.submissionRepository.EXPECT().GetAllForTaskByUser(gomock.Any(), int64(1), int64(1), schemas.PaginationParams{Limit: 10, Offset: 0, Sort: testSortBySubmittedAtDesc}).Return(
 			expectedSubmissions, int64(len(expectedSubmissions)), nil,
 		).Times(1)
 
@@ -815,7 +815,7 @@ func TestGetAllForTask(t *testing.T) {
 	})
 
 	t.Run("Error retrieving submissions for a task", func(t *testing.T) {
-		setup.submissionRepository.EXPECT().GetAllForTask(gomock.Any(), int64(1), 10, 0, testSortBySubmittedAtDesc).Return(
+		setup.submissionRepository.EXPECT().GetAllForTask(gomock.Any(), int64(1), schemas.PaginationParams{Limit: 10, Offset: 0, Sort: testSortBySubmittedAtDesc}).Return(
 			nil, int64(0), gorm.ErrInvalidData,
 		).Times(1)
 
@@ -1014,7 +1014,7 @@ func TestGetAllFiltered(t *testing.T) {
 		setup.accessControlService.EXPECT().
 			CanUserAccess(gomock.Any(), types.ResourceTypeTask, taskID, teacher, types.PermissionEdit).Return(nil)
 		setup.submissionRepository.EXPECT().
-			GetAllByUserFiltered(gomock.Any(), userID, repository.SubmissionFilter{TaskID: &taskID, TeacherID: &teacher.ID}, 10, 0, testSortBySubmittedAtDesc).
+			GetAllByUserFiltered(gomock.Any(), userID, repository.SubmissionFilter{TaskID: &taskID, TeacherID: &teacher.ID}, schemas.PaginationParams{Limit: 10, Offset: 0, Sort: testSortBySubmittedAtDesc}).
 			Return([]models.Submission{}, int64(0), nil)
 
 		_, err := setup.service.GetAll(nil, teacher, &userID, &taskID, nil, params)
@@ -1029,7 +1029,7 @@ func TestGetAllFiltered(t *testing.T) {
 		setup.accessControlService.EXPECT().
 			CanUserAccess(gomock.Any(), types.ResourceTypeContest, contestID, admin, types.PermissionEdit).Return(nil)
 		setup.submissionRepository.EXPECT().
-			GetAllByUserFiltered(gomock.Any(), userID, repository.SubmissionFilter{ContestID: &contestID}, 10, 0, testSortBySubmittedAtDesc).
+			GetAllByUserFiltered(gomock.Any(), userID, repository.SubmissionFilter{ContestID: &contestID}, schemas.PaginationParams{Limit: 10, Offset: 0, Sort: testSortBySubmittedAtDesc}).
 			Return([]models.Submission{}, int64(0), nil)
 
 		_, err := setup.service.GetAll(nil, admin, &userID, nil, &contestID, params)

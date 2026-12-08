@@ -193,7 +193,7 @@ func (acs *accessControlService) GetAssignableUsers(db database.Database, curren
 	}
 
 	// Use repository-level query to fetch assignable teachers without access, with pagination and sorting
-	usersModels, total, err := acs.accessControlRepository.GetAssignableUsers(db, resourceType, resourceID, params.Limit, params.Offset, params.Sort)
+	usersModels, total, err := acs.accessControlRepository.GetAssignableUsers(db, resourceType, resourceID, params)
 	if err != nil {
 		acs.logger.Errorw("Error fetching assignable users", "error", err, "resourceType", resourceType, "resourceID", resourceID, "limit", params.Limit, "offset", params.Offset, "sort", params.Sort)
 		return nil, err

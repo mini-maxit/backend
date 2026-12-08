@@ -1157,7 +1157,7 @@ func TestContestService_TaskPrivacyInContestManagement(t *testing.T) {
 		cs, cr, _, acs := newService(t)
 		cr.EXPECT().Get(db, contestID).Return(&models.Contest{ID: contestID}, nil)
 		acs.EXPECT().CanUserAccess(db, types.ResourceTypeContest, contestID, teacher, types.PermissionEdit).Return(nil)
-		cr.EXPECT().GetAssignableTasks(db, contestID, &teacher.ID, params.Limit, params.Offset, params.Sort, "").Return([]models.Task{}, int64(0), nil)
+		cr.EXPECT().GetAssignableTasks(db, contestID, &teacher.ID, params, "").Return([]models.Task{}, int64(0), nil)
 
 		_, err := cs.GetAssignableTasks(db, teacher, contestID, params, "")
 		require.NoError(t, err)
@@ -1167,7 +1167,7 @@ func TestContestService_TaskPrivacyInContestManagement(t *testing.T) {
 		cs, cr, _, acs := newService(t)
 		cr.EXPECT().Get(db, contestID).Return(&models.Contest{ID: contestID}, nil)
 		acs.EXPECT().CanUserAccess(db, types.ResourceTypeContest, contestID, admin, types.PermissionEdit).Return(nil)
-		cr.EXPECT().GetAssignableTasks(db, contestID, (*int64)(nil), params.Limit, params.Offset, params.Sort, "").Return([]models.Task{}, int64(0), nil)
+		cr.EXPECT().GetAssignableTasks(db, contestID, (*int64)(nil), params, "").Return([]models.Task{}, int64(0), nil)
 
 		_, err := cs.GetAssignableTasks(db, admin, contestID, params, "")
 		require.NoError(t, err)
@@ -1186,7 +1186,7 @@ func TestContestService_GetManagedContests(t *testing.T) {
 	teacher := &schemas.User{ID: 3, Role: types.UserRoleTeacher}
 
 	t.Run("teacher gets own managed contests", func(t *testing.T) {
-		cr.EXPECT().GetAllForCollaborator(db, teacher.ID, false, params.Offset, params.Limit, params.Sort).
+		cr.EXPECT().GetAllForCollaborator(db, teacher.ID, false, params).
 			Return([]models.ManagedContest{{Contest: models.Contest{ID: 5}, PermissionType: types.PermissionManage}}, int64(1), nil)
 		result, err := cs.GetManagedContests(db, teacher, false, params)
 		require.NoError(t, err)
@@ -1195,7 +1195,7 @@ func TestContestService_GetManagedContests(t *testing.T) {
 	})
 
 	t.Run("admin gets all contests with scope all", func(t *testing.T) {
-		cr.EXPECT().GetAllForCollaborator(db, admin.ID, true, params.Offset, params.Limit, params.Sort).
+		cr.EXPECT().GetAllForCollaborator(db, admin.ID, true, params).
 			Return([]models.ManagedContest{}, int64(0), nil)
 		_, err := cs.GetManagedContests(db, admin, true, params)
 		require.NoError(t, err)
@@ -1230,7 +1230,7 @@ func TestGetContestParticipants_MapsAccessSources(t *testing.T) {
 
 	cr.EXPECT().Get(db, contestID).Return(&models.Contest{ID: contestID}, nil).Times(1)
 	acs.EXPECT().CanUserAccess(db, types.ResourceTypeContest, contestID, currentUser, types.PermissionEdit).Return(nil).Times(1)
-	cr.EXPECT().GetContestParticipants(db, contestID, params.Limit, params.Offset, params.Sort).
+	cr.EXPECT().GetContestParticipants(db, contestID, params).
 		Return([]models.User{alice, bob}, int64(2), nil).Times(1)
 	cr.EXPECT().GetParticipantAccessSources(db, contestID, []int64{alice.ID, bob.ID}).Return(map[int64]models.ParticipantAccessInfo{
 		alice.ID: {Direct: true, Groups: []models.Group{{ID: 7, Name: "Class 4-B"}}},
@@ -1277,7 +1277,7 @@ func TestGetContestParticipants_NoSources(t *testing.T) {
 
 	cr.EXPECT().Get(db, contestID).Return(&models.Contest{ID: contestID}, nil).Times(1)
 	acs.EXPECT().CanUserAccess(db, types.ResourceTypeContest, contestID, currentUser, types.PermissionEdit).Return(nil).Times(1)
-	cr.EXPECT().GetContestParticipants(db, contestID, params.Limit, params.Offset, params.Sort).
+	cr.EXPECT().GetContestParticipants(db, contestID, params).
 		Return([]models.User{charlie}, int64(1), nil).Times(1)
 	cr.EXPECT().GetParticipantAccessSources(db, contestID, []int64{charlie.ID}).Return(map[int64]models.ParticipantAccessInfo{
 		charlie.ID: {},

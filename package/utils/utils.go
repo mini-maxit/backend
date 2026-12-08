@@ -16,12 +16,12 @@ import (
 // ApplyPaginationAndSort applies pagination and sort to the query.
 //
 // Values recived are guaranteed to be valid by middleware, so no error checking is needed.
-func ApplyPaginationAndSort(tx *gorm.DB, limit, offset int, sortBy string) (*gorm.DB, error) {
-	tx = tx.Limit(limit)
-	tx = tx.Offset(offset)
+func ApplyPaginationAndSort(tx *gorm.DB, pagination types.PaginationParams) (*gorm.DB, error) {
+	tx = tx.Limit(pagination.Limit)
+	tx = tx.Offset(pagination.Offset)
 
-	if sortBy != "" {
-		sortFields := strings.Split(sortBy, ",")
+	if pagination.Sort != "" {
+		sortFields := strings.Split(pagination.Sort, ",")
 		for _, sortField := range sortFields {
 			sortFieldParts := strings.Split(sortField, ":")
 			tx = tx.Order(sortFieldParts[0] + " " + sortFieldParts[1])

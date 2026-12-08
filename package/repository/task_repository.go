@@ -18,10 +18,10 @@ type TaskRepository interface {
 	// Edit edits a task, by updating only the fields provided in the updates map.
 	Edit(db database.Database, taskID int64, updates map[string]any) error
 	// GetAllCreated returns all tasks created by a user. The tasks are paginated.
-	GetAllCreated(db database.Database, userID int64, offset, limit int, sort string) ([]models.Task, int64, error)
+	GetAllCreated(db database.Database, userID int64, pagination types.PaginationParams) ([]models.Task, int64, error)
 	// GetAllForCollaborator returns tasks the user has an access control entry for, with the user's permission. The tasks are paginated.
 	// When all is true, every task is returned and tasks without an entry for the user get "owner" permission (admin view).
-	GetAllForCollaborator(db database.Database, userID int64, all bool, offset, limit int, sort string) ([]models.ManagedTask, int64, error)
+	GetAllForCollaborator(db database.Database, userID int64, all bool, pagination types.PaginationParams) ([]models.ManagedTask, int64, error)
 	// Get returns a task by its ID.
 	Get(db database.Database, taskID int64) (*models.Task, error)
 	// GetByTitle returns a task by its title.
@@ -69,8 +69,7 @@ func (tr *taskRepository) Get(db database.Database, taskID int64) (*models.Task,
 func (tr *taskRepository) GetAllCreated(
 	db database.Database,
 	userID int64,
-	offset, limit int,
-	sort string,
+	pagination types.PaginationParams,
 ) ([]models.Task, int64, error) {
 	tx := db.GetInstance()
 	var tasks []models.Task
@@ -84,7 +83,7 @@ func (tr *taskRepository) GetAllCreated(
 	}
 
 	// Apply pagination and sorting to a new query
-	paginatedQuery, err := utils.ApplyPaginationAndSort(tx.Model(&models.Task{}), limit, offset, sort)
+	paginatedQuery, err := utils.ApplyPaginationAndSort(tx.Model(&models.Task{}), pagination)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -102,8 +101,7 @@ func (tr *taskRepository) GetAllForCollaborator(
 	db database.Database,
 	userID int64,
 	all bool,
-	offset, limit int,
-	sort string,
+	pagination types.PaginationParams,
 ) ([]models.ManagedTask, int64, error) {
 	tx := db.GetInstance()
 	var tasks []models.ManagedTask
@@ -121,7 +119,7 @@ func (tr *taskRepository) GetAllForCollaborator(
 		return nil, 0, err
 	}
 
-	paginatedQuery, err := utils.ApplyPaginationAndSort(tx.Model(&models.Task{}), limit, offset, sort)
+	paginatedQuery, err := utils.ApplyPaginationAndSort(tx.Model(&models.Task{}), pagination)
 	if err != nil {
 		return nil, 0, err
 	}

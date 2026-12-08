@@ -74,9 +74,9 @@ func (mr *MockAccessControlRepositoryMockRecorder) GetAccess(db, resourceType, r
 }
 
 // GetAssignableUsers mocks base method.
-func (m *MockAccessControlRepository) GetAssignableUsers(db database.Database, resourceType types.ResourceType, resourceID int64, limit, offset int, sort string) ([]models.User, int64, error) {
+func (m *MockAccessControlRepository) GetAssignableUsers(db database.Database, resourceType types.ResourceType, resourceID int64, pagination types.PaginationParams) ([]models.User, int64, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetAssignableUsers", db, resourceType, resourceID, limit, offset, sort)
+	ret := m.ctrl.Call(m, "GetAssignableUsers", db, resourceType, resourceID, pagination)
 	ret0, _ := ret[0].([]models.User)
 	ret1, _ := ret[1].(int64)
 	ret2, _ := ret[2].(error)
@@ -84,9 +84,9 @@ func (m *MockAccessControlRepository) GetAssignableUsers(db database.Database, r
 }
 
 // GetAssignableUsers indicates an expected call of GetAssignableUsers.
-func (mr *MockAccessControlRepositoryMockRecorder) GetAssignableUsers(db, resourceType, resourceID, limit, offset, sort any) *gomock.Call {
+func (mr *MockAccessControlRepositoryMockRecorder) GetAssignableUsers(db, resourceType, resourceID, pagination any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAssignableUsers", reflect.TypeOf((*MockAccessControlRepository)(nil).GetAssignableUsers), db, resourceType, resourceID, limit, offset, sort)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAssignableUsers", reflect.TypeOf((*MockAccessControlRepository)(nil).GetAssignableUsers), db, resourceType, resourceID, pagination)
 }
 
 // GetResourceAccess mocks base method.
@@ -217,9 +217,9 @@ func (mr *MockSubmissionRepositoryMockRecorder) Get(db, submissionID any) *gomoc
 }
 
 // GetAll mocks base method.
-func (m *MockSubmissionRepository) GetAll(db database.Database, limit, offset int, sort string) ([]models.Submission, int64, error) {
+func (m *MockSubmissionRepository) GetAll(db database.Database, pagination types.PaginationParams) ([]models.Submission, int64, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetAll", db, limit, offset, sort)
+	ret := m.ctrl.Call(m, "GetAll", db, pagination)
 	ret0, _ := ret[0].([]models.Submission)
 	ret1, _ := ret[1].(int64)
 	ret2, _ := ret[2].(error)
@@ -227,15 +227,15 @@ func (m *MockSubmissionRepository) GetAll(db database.Database, limit, offset in
 }
 
 // GetAll indicates an expected call of GetAll.
-func (mr *MockSubmissionRepositoryMockRecorder) GetAll(db, limit, offset, sort any) *gomock.Call {
+func (mr *MockSubmissionRepositoryMockRecorder) GetAll(db, pagination any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAll", reflect.TypeOf((*MockSubmissionRepository)(nil).GetAll), db, limit, offset, sort)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAll", reflect.TypeOf((*MockSubmissionRepository)(nil).GetAll), db, pagination)
 }
 
 // GetAllByUser mocks base method.
-func (m *MockSubmissionRepository) GetAllByUser(db database.Database, userID int64, limit, offset int, sort string) ([]models.Submission, int64, error) {
+func (m *MockSubmissionRepository) GetAllByUser(db database.Database, userID int64, pagination types.PaginationParams) ([]models.Submission, int64, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetAllByUser", db, userID, limit, offset, sort)
+	ret := m.ctrl.Call(m, "GetAllByUser", db, userID, pagination)
 	ret0, _ := ret[0].([]models.Submission)
 	ret1, _ := ret[1].(int64)
 	ret2, _ := ret[2].(error)
@@ -243,15 +243,15 @@ func (m *MockSubmissionRepository) GetAllByUser(db database.Database, userID int
 }
 
 // GetAllByUser indicates an expected call of GetAllByUser.
-func (mr *MockSubmissionRepositoryMockRecorder) GetAllByUser(db, userID, limit, offset, sort any) *gomock.Call {
+func (mr *MockSubmissionRepositoryMockRecorder) GetAllByUser(db, userID, pagination any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAllByUser", reflect.TypeOf((*MockSubmissionRepository)(nil).GetAllByUser), db, userID, limit, offset, sort)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAllByUser", reflect.TypeOf((*MockSubmissionRepository)(nil).GetAllByUser), db, userID, pagination)
 }
 
 // GetAllByUserFiltered mocks base method.
-func (m *MockSubmissionRepository) GetAllByUserFiltered(db database.Database, userID int64, filter repository.SubmissionFilter, limit, offset int, sort string) ([]models.Submission, int64, error) {
+func (m *MockSubmissionRepository) GetAllByUserFiltered(db database.Database, userID int64, filter repository.SubmissionFilter, pagination types.PaginationParams) ([]models.Submission, int64, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetAllByUserFiltered", db, userID, filter, limit, offset, sort)
+	ret := m.ctrl.Call(m, "GetAllByUserFiltered", db, userID, filter, pagination)
 	ret0, _ := ret[0].([]models.Submission)
 	ret1, _ := ret[1].(int64)
 	ret2, _ := ret[2].(error)
@@ -259,15 +259,15 @@ func (m *MockSubmissionRepository) GetAllByUserFiltered(db database.Database, us
 }
 
 // GetAllByUserFiltered indicates an expected call of GetAllByUserFiltered.
-func (mr *MockSubmissionRepositoryMockRecorder) GetAllByUserFiltered(db, userID, filter, limit, offset, sort any) *gomock.Call {
+func (mr *MockSubmissionRepositoryMockRecorder) GetAllByUserFiltered(db, userID, filter, pagination any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAllByUserFiltered", reflect.TypeOf((*MockSubmissionRepository)(nil).GetAllByUserFiltered), db, userID, filter, limit, offset, sort)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAllByUserFiltered", reflect.TypeOf((*MockSubmissionRepository)(nil).GetAllByUserFiltered), db, userID, filter, pagination)
 }
 
 // GetAllForContest mocks base method.
-func (m *MockSubmissionRepository) GetAllForContest(db database.Database, contestID int64, taskID *int64, limit, offset int, sort, userSearch, taskSearch string) ([]models.Submission, int64, error) {
+func (m *MockSubmissionRepository) GetAllForContest(db database.Database, contestID int64, taskID *int64, pagination types.PaginationParams, userSearch, taskSearch string) ([]models.Submission, int64, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetAllForContest", db, contestID, taskID, limit, offset, sort, userSearch, taskSearch)
+	ret := m.ctrl.Call(m, "GetAllForContest", db, contestID, taskID, pagination, userSearch, taskSearch)
 	ret0, _ := ret[0].([]models.Submission)
 	ret1, _ := ret[1].(int64)
 	ret2, _ := ret[2].(error)
@@ -275,15 +275,15 @@ func (m *MockSubmissionRepository) GetAllForContest(db database.Database, contes
 }
 
 // GetAllForContest indicates an expected call of GetAllForContest.
-func (mr *MockSubmissionRepositoryMockRecorder) GetAllForContest(db, contestID, taskID, limit, offset, sort, userSearch, taskSearch any) *gomock.Call {
+func (mr *MockSubmissionRepositoryMockRecorder) GetAllForContest(db, contestID, taskID, pagination, userSearch, taskSearch any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAllForContest", reflect.TypeOf((*MockSubmissionRepository)(nil).GetAllForContest), db, contestID, taskID, limit, offset, sort, userSearch, taskSearch)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAllForContest", reflect.TypeOf((*MockSubmissionRepository)(nil).GetAllForContest), db, contestID, taskID, pagination, userSearch, taskSearch)
 }
 
 // GetAllForGroup mocks base method.
-func (m *MockSubmissionRepository) GetAllForGroup(db database.Database, groupID int64, limit, offset int, sort string) ([]models.Submission, int64, error) {
+func (m *MockSubmissionRepository) GetAllForGroup(db database.Database, groupID int64, pagination types.PaginationParams) ([]models.Submission, int64, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetAllForGroup", db, groupID, limit, offset, sort)
+	ret := m.ctrl.Call(m, "GetAllForGroup", db, groupID, pagination)
 	ret0, _ := ret[0].([]models.Submission)
 	ret1, _ := ret[1].(int64)
 	ret2, _ := ret[2].(error)
@@ -291,15 +291,15 @@ func (m *MockSubmissionRepository) GetAllForGroup(db database.Database, groupID 
 }
 
 // GetAllForGroup indicates an expected call of GetAllForGroup.
-func (mr *MockSubmissionRepositoryMockRecorder) GetAllForGroup(db, groupID, limit, offset, sort any) *gomock.Call {
+func (mr *MockSubmissionRepositoryMockRecorder) GetAllForGroup(db, groupID, pagination any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAllForGroup", reflect.TypeOf((*MockSubmissionRepository)(nil).GetAllForGroup), db, groupID, limit, offset, sort)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAllForGroup", reflect.TypeOf((*MockSubmissionRepository)(nil).GetAllForGroup), db, groupID, pagination)
 }
 
 // GetAllForTask mocks base method.
-func (m *MockSubmissionRepository) GetAllForTask(db database.Database, taskID int64, limit, offset int, sort string) ([]models.Submission, int64, error) {
+func (m *MockSubmissionRepository) GetAllForTask(db database.Database, taskID int64, pagination types.PaginationParams) ([]models.Submission, int64, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetAllForTask", db, taskID, limit, offset, sort)
+	ret := m.ctrl.Call(m, "GetAllForTask", db, taskID, pagination)
 	ret0, _ := ret[0].([]models.Submission)
 	ret1, _ := ret[1].(int64)
 	ret2, _ := ret[2].(error)
@@ -307,15 +307,15 @@ func (m *MockSubmissionRepository) GetAllForTask(db database.Database, taskID in
 }
 
 // GetAllForTask indicates an expected call of GetAllForTask.
-func (mr *MockSubmissionRepositoryMockRecorder) GetAllForTask(db, taskID, limit, offset, sort any) *gomock.Call {
+func (mr *MockSubmissionRepositoryMockRecorder) GetAllForTask(db, taskID, pagination any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAllForTask", reflect.TypeOf((*MockSubmissionRepository)(nil).GetAllForTask), db, taskID, limit, offset, sort)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAllForTask", reflect.TypeOf((*MockSubmissionRepository)(nil).GetAllForTask), db, taskID, pagination)
 }
 
 // GetAllForTaskByUser mocks base method.
-func (m *MockSubmissionRepository) GetAllForTaskByUser(db database.Database, taskID, userID int64, limit, offset int, sort string) ([]models.Submission, int64, error) {
+func (m *MockSubmissionRepository) GetAllForTaskByUser(db database.Database, taskID, userID int64, pagination types.PaginationParams) ([]models.Submission, int64, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetAllForTaskByUser", db, taskID, userID, limit, offset, sort)
+	ret := m.ctrl.Call(m, "GetAllForTaskByUser", db, taskID, userID, pagination)
 	ret0, _ := ret[0].([]models.Submission)
 	ret1, _ := ret[1].(int64)
 	ret2, _ := ret[2].(error)
@@ -323,15 +323,15 @@ func (m *MockSubmissionRepository) GetAllForTaskByUser(db database.Database, tas
 }
 
 // GetAllForTaskByUser indicates an expected call of GetAllForTaskByUser.
-func (mr *MockSubmissionRepositoryMockRecorder) GetAllForTaskByUser(db, taskID, userID, limit, offset, sort any) *gomock.Call {
+func (mr *MockSubmissionRepositoryMockRecorder) GetAllForTaskByUser(db, taskID, userID, pagination any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAllForTaskByUser", reflect.TypeOf((*MockSubmissionRepository)(nil).GetAllForTaskByUser), db, taskID, userID, limit, offset, sort)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAllForTaskByUser", reflect.TypeOf((*MockSubmissionRepository)(nil).GetAllForTaskByUser), db, taskID, userID, pagination)
 }
 
 // GetAllForTeacher mocks base method.
-func (m *MockSubmissionRepository) GetAllForTeacher(db database.Database, currentUserID int64, limit, offset int, sort string) ([]models.Submission, int64, error) {
+func (m *MockSubmissionRepository) GetAllForTeacher(db database.Database, currentUserID int64, pagination types.PaginationParams) ([]models.Submission, int64, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetAllForTeacher", db, currentUserID, limit, offset, sort)
+	ret := m.ctrl.Call(m, "GetAllForTeacher", db, currentUserID, pagination)
 	ret0, _ := ret[0].([]models.Submission)
 	ret1, _ := ret[1].(int64)
 	ret2, _ := ret[2].(error)
@@ -339,9 +339,9 @@ func (m *MockSubmissionRepository) GetAllForTeacher(db database.Database, curren
 }
 
 // GetAllForTeacher indicates an expected call of GetAllForTeacher.
-func (mr *MockSubmissionRepositoryMockRecorder) GetAllForTeacher(db, currentUserID, limit, offset, sort any) *gomock.Call {
+func (mr *MockSubmissionRepositoryMockRecorder) GetAllForTeacher(db, currentUserID, pagination any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAllForTeacher", reflect.TypeOf((*MockSubmissionRepository)(nil).GetAllForTeacher), db, currentUserID, limit, offset, sort)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAllForTeacher", reflect.TypeOf((*MockSubmissionRepository)(nil).GetAllForTeacher), db, currentUserID, pagination)
 }
 
 // GetAllTaskStatsForContestUser mocks base method.
@@ -634,33 +634,33 @@ func (mr *MockGroupRepositoryMockRecorder) Get(db, groupID any) *gomock.Call {
 }
 
 // GetAll mocks base method.
-func (m *MockGroupRepository) GetAll(db database.Database, offset, limit int, sort string) ([]models.Group, error) {
+func (m *MockGroupRepository) GetAll(db database.Database, pagination types.PaginationParams) ([]models.Group, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetAll", db, offset, limit, sort)
+	ret := m.ctrl.Call(m, "GetAll", db, pagination)
 	ret0, _ := ret[0].([]models.Group)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // GetAll indicates an expected call of GetAll.
-func (mr *MockGroupRepositoryMockRecorder) GetAll(db, offset, limit, sort any) *gomock.Call {
+func (mr *MockGroupRepositoryMockRecorder) GetAll(db, pagination any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAll", reflect.TypeOf((*MockGroupRepository)(nil).GetAll), db, offset, limit, sort)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAll", reflect.TypeOf((*MockGroupRepository)(nil).GetAll), db, pagination)
 }
 
 // GetAllForTeacher mocks base method.
-func (m *MockGroupRepository) GetAllForTeacher(db database.Database, teacherID int64, offset, limit int, sort string) ([]models.Group, error) {
+func (m *MockGroupRepository) GetAllForTeacher(db database.Database, teacherID int64, pagination types.PaginationParams) ([]models.Group, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetAllForTeacher", db, teacherID, offset, limit, sort)
+	ret := m.ctrl.Call(m, "GetAllForTeacher", db, teacherID, pagination)
 	ret0, _ := ret[0].([]models.Group)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // GetAllForTeacher indicates an expected call of GetAllForTeacher.
-func (mr *MockGroupRepositoryMockRecorder) GetAllForTeacher(db, teacherID, offset, limit, sort any) *gomock.Call {
+func (mr *MockGroupRepositoryMockRecorder) GetAllForTeacher(db, teacherID, pagination any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAllForTeacher", reflect.TypeOf((*MockGroupRepository)(nil).GetAllForTeacher), db, teacherID, offset, limit, sort)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAllForTeacher", reflect.TypeOf((*MockGroupRepository)(nil).GetAllForTeacher), db, teacherID, pagination)
 }
 
 // GetUsers mocks base method.
@@ -1148,9 +1148,9 @@ func (mr *MockTaskRepositoryMockRecorder) Get(db, taskID any) *gomock.Call {
 }
 
 // GetAllCreated mocks base method.
-func (m *MockTaskRepository) GetAllCreated(db database.Database, userID int64, offset, limit int, sort string) ([]models.Task, int64, error) {
+func (m *MockTaskRepository) GetAllCreated(db database.Database, userID int64, pagination types.PaginationParams) ([]models.Task, int64, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetAllCreated", db, userID, offset, limit, sort)
+	ret := m.ctrl.Call(m, "GetAllCreated", db, userID, pagination)
 	ret0, _ := ret[0].([]models.Task)
 	ret1, _ := ret[1].(int64)
 	ret2, _ := ret[2].(error)
@@ -1158,15 +1158,15 @@ func (m *MockTaskRepository) GetAllCreated(db database.Database, userID int64, o
 }
 
 // GetAllCreated indicates an expected call of GetAllCreated.
-func (mr *MockTaskRepositoryMockRecorder) GetAllCreated(db, userID, offset, limit, sort any) *gomock.Call {
+func (mr *MockTaskRepositoryMockRecorder) GetAllCreated(db, userID, pagination any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAllCreated", reflect.TypeOf((*MockTaskRepository)(nil).GetAllCreated), db, userID, offset, limit, sort)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAllCreated", reflect.TypeOf((*MockTaskRepository)(nil).GetAllCreated), db, userID, pagination)
 }
 
 // GetAllForCollaborator mocks base method.
-func (m *MockTaskRepository) GetAllForCollaborator(db database.Database, userID int64, all bool, offset, limit int, sort string) ([]models.ManagedTask, int64, error) {
+func (m *MockTaskRepository) GetAllForCollaborator(db database.Database, userID int64, all bool, pagination types.PaginationParams) ([]models.ManagedTask, int64, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetAllForCollaborator", db, userID, all, offset, limit, sort)
+	ret := m.ctrl.Call(m, "GetAllForCollaborator", db, userID, all, pagination)
 	ret0, _ := ret[0].([]models.ManagedTask)
 	ret1, _ := ret[1].(int64)
 	ret2, _ := ret[2].(error)
@@ -1174,9 +1174,9 @@ func (m *MockTaskRepository) GetAllForCollaborator(db database.Database, userID 
 }
 
 // GetAllForCollaborator indicates an expected call of GetAllForCollaborator.
-func (mr *MockTaskRepositoryMockRecorder) GetAllForCollaborator(db, userID, all, offset, limit, sort any) *gomock.Call {
+func (mr *MockTaskRepositoryMockRecorder) GetAllForCollaborator(db, userID, all, pagination any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAllForCollaborator", reflect.TypeOf((*MockTaskRepository)(nil).GetAllForCollaborator), db, userID, all, offset, limit, sort)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAllForCollaborator", reflect.TypeOf((*MockTaskRepository)(nil).GetAllForCollaborator), db, userID, all, pagination)
 }
 
 // GetByTitle mocks base method.
@@ -1359,9 +1359,9 @@ func (mr *MockUserRepositoryMockRecorder) Get(db, userID any) *gomock.Call {
 }
 
 // GetAll mocks base method.
-func (m *MockUserRepository) GetAll(db database.Database, limit, offset int, sort, search, role string, deleted bool) ([]models.User, int64, error) {
+func (m *MockUserRepository) GetAll(db database.Database, pagination types.PaginationParams, search, role string, deleted bool) ([]models.User, int64, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetAll", db, limit, offset, sort, search, role, deleted)
+	ret := m.ctrl.Call(m, "GetAll", db, pagination, search, role, deleted)
 	ret0, _ := ret[0].([]models.User)
 	ret1, _ := ret[1].(int64)
 	ret2, _ := ret[2].(error)
@@ -1369,9 +1369,9 @@ func (m *MockUserRepository) GetAll(db database.Database, limit, offset int, sor
 }
 
 // GetAll indicates an expected call of GetAll.
-func (mr *MockUserRepositoryMockRecorder) GetAll(db, limit, offset, sort, search, role, deleted any) *gomock.Call {
+func (mr *MockUserRepositoryMockRecorder) GetAll(db, pagination, search, role, deleted any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAll", reflect.TypeOf((*MockUserRepository)(nil).GetAll), db, limit, offset, sort, search, role, deleted)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAll", reflect.TypeOf((*MockUserRepository)(nil).GetAll), db, pagination, search, role, deleted)
 }
 
 // GetByEmail mocks base method.
@@ -1639,24 +1639,24 @@ func (mr *MockContestRepositoryMockRecorder) Get(db, contestID any) *gomock.Call
 }
 
 // GetAll mocks base method.
-func (m *MockContestRepository) GetAll(db database.Database, offset, limit int, sort string) ([]models.Contest, error) {
+func (m *MockContestRepository) GetAll(db database.Database, pagination types.PaginationParams) ([]models.Contest, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetAll", db, offset, limit, sort)
+	ret := m.ctrl.Call(m, "GetAll", db, pagination)
 	ret0, _ := ret[0].([]models.Contest)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // GetAll indicates an expected call of GetAll.
-func (mr *MockContestRepositoryMockRecorder) GetAll(db, offset, limit, sort any) *gomock.Call {
+func (mr *MockContestRepositoryMockRecorder) GetAll(db, pagination any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAll", reflect.TypeOf((*MockContestRepository)(nil).GetAll), db, offset, limit, sort)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAll", reflect.TypeOf((*MockContestRepository)(nil).GetAll), db, pagination)
 }
 
 // GetAllForCollaborator mocks base method.
-func (m *MockContestRepository) GetAllForCollaborator(db database.Database, userID int64, all bool, offset, limit int, sort string) ([]models.ManagedContest, int64, error) {
+func (m *MockContestRepository) GetAllForCollaborator(db database.Database, userID int64, all bool, pagination types.PaginationParams) ([]models.ManagedContest, int64, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetAllForCollaborator", db, userID, all, offset, limit, sort)
+	ret := m.ctrl.Call(m, "GetAllForCollaborator", db, userID, all, pagination)
 	ret0, _ := ret[0].([]models.ManagedContest)
 	ret1, _ := ret[1].(int64)
 	ret2, _ := ret[2].(error)
@@ -1664,15 +1664,15 @@ func (m *MockContestRepository) GetAllForCollaborator(db database.Database, user
 }
 
 // GetAllForCollaborator indicates an expected call of GetAllForCollaborator.
-func (mr *MockContestRepositoryMockRecorder) GetAllForCollaborator(db, userID, all, offset, limit, sort any) *gomock.Call {
+func (mr *MockContestRepositoryMockRecorder) GetAllForCollaborator(db, userID, all, pagination any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAllForCollaborator", reflect.TypeOf((*MockContestRepository)(nil).GetAllForCollaborator), db, userID, all, offset, limit, sort)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAllForCollaborator", reflect.TypeOf((*MockContestRepository)(nil).GetAllForCollaborator), db, userID, all, pagination)
 }
 
 // GetAllForCreator mocks base method.
-func (m *MockContestRepository) GetAllForCreator(db database.Database, creatorID int64, offset, limit int, sort string) ([]repository.ContestDetailed, int64, error) {
+func (m *MockContestRepository) GetAllForCreator(db database.Database, creatorID int64, pagination types.PaginationParams) ([]repository.ContestDetailed, int64, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetAllForCreator", db, creatorID, offset, limit, sort)
+	ret := m.ctrl.Call(m, "GetAllForCreator", db, creatorID, pagination)
 	ret0, _ := ret[0].([]repository.ContestDetailed)
 	ret1, _ := ret[1].(int64)
 	ret2, _ := ret[2].(error)
@@ -1680,9 +1680,9 @@ func (m *MockContestRepository) GetAllForCreator(db database.Database, creatorID
 }
 
 // GetAllForCreator indicates an expected call of GetAllForCreator.
-func (mr *MockContestRepositoryMockRecorder) GetAllForCreator(db, creatorID, offset, limit, sort any) *gomock.Call {
+func (mr *MockContestRepositoryMockRecorder) GetAllForCreator(db, creatorID, pagination any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAllForCreator", reflect.TypeOf((*MockContestRepository)(nil).GetAllForCreator), db, creatorID, offset, limit, sort)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAllForCreator", reflect.TypeOf((*MockContestRepository)(nil).GetAllForCreator), db, creatorID, pagination)
 }
 
 // GetAssignableGroups mocks base method.
@@ -1701,9 +1701,9 @@ func (mr *MockContestRepositoryMockRecorder) GetAssignableGroups(db, contestID a
 }
 
 // GetAssignableParticipants mocks base method.
-func (m *MockContestRepository) GetAssignableParticipants(db database.Database, contestID int64, limit, offset int, sort string) ([]models.User, int64, error) {
+func (m *MockContestRepository) GetAssignableParticipants(db database.Database, contestID int64, pagination types.PaginationParams) ([]models.User, int64, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetAssignableParticipants", db, contestID, limit, offset, sort)
+	ret := m.ctrl.Call(m, "GetAssignableParticipants", db, contestID, pagination)
 	ret0, _ := ret[0].([]models.User)
 	ret1, _ := ret[1].(int64)
 	ret2, _ := ret[2].(error)
@@ -1711,15 +1711,15 @@ func (m *MockContestRepository) GetAssignableParticipants(db database.Database, 
 }
 
 // GetAssignableParticipants indicates an expected call of GetAssignableParticipants.
-func (mr *MockContestRepositoryMockRecorder) GetAssignableParticipants(db, contestID, limit, offset, sort any) *gomock.Call {
+func (mr *MockContestRepositoryMockRecorder) GetAssignableParticipants(db, contestID, pagination any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAssignableParticipants", reflect.TypeOf((*MockContestRepository)(nil).GetAssignableParticipants), db, contestID, limit, offset, sort)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAssignableParticipants", reflect.TypeOf((*MockContestRepository)(nil).GetAssignableParticipants), db, contestID, pagination)
 }
 
 // GetAssignableTasks mocks base method.
-func (m *MockContestRepository) GetAssignableTasks(db database.Database, contestID int64, collaboratorID *int64, limit, offset int, sort, search string) ([]models.Task, int64, error) {
+func (m *MockContestRepository) GetAssignableTasks(db database.Database, contestID int64, collaboratorID *int64, pagination types.PaginationParams, search string) ([]models.Task, int64, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetAssignableTasks", db, contestID, collaboratorID, limit, offset, sort, search)
+	ret := m.ctrl.Call(m, "GetAssignableTasks", db, contestID, collaboratorID, pagination, search)
 	ret0, _ := ret[0].([]models.Task)
 	ret1, _ := ret[1].(int64)
 	ret2, _ := ret[2].(error)
@@ -1727,9 +1727,9 @@ func (m *MockContestRepository) GetAssignableTasks(db database.Database, contest
 }
 
 // GetAssignableTasks indicates an expected call of GetAssignableTasks.
-func (mr *MockContestRepositoryMockRecorder) GetAssignableTasks(db, contestID, collaboratorID, limit, offset, sort, search any) *gomock.Call {
+func (mr *MockContestRepositoryMockRecorder) GetAssignableTasks(db, contestID, collaboratorID, pagination, search any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAssignableTasks", reflect.TypeOf((*MockContestRepository)(nil).GetAssignableTasks), db, contestID, collaboratorID, limit, offset, sort, search)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAssignableTasks", reflect.TypeOf((*MockContestRepository)(nil).GetAssignableTasks), db, contestID, collaboratorID, pagination, search)
 }
 
 // GetContestGroups mocks base method.
@@ -1748,9 +1748,9 @@ func (mr *MockContestRepositoryMockRecorder) GetContestGroups(db, contestID any)
 }
 
 // GetContestParticipants mocks base method.
-func (m *MockContestRepository) GetContestParticipants(db database.Database, contestID int64, limit, offset int, sort string) ([]models.User, int64, error) {
+func (m *MockContestRepository) GetContestParticipants(db database.Database, contestID int64, pagination types.PaginationParams) ([]models.User, int64, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetContestParticipants", db, contestID, limit, offset, sort)
+	ret := m.ctrl.Call(m, "GetContestParticipants", db, contestID, pagination)
 	ret0, _ := ret[0].([]models.User)
 	ret1, _ := ret[1].(int64)
 	ret2, _ := ret[2].(error)
@@ -1758,9 +1758,9 @@ func (m *MockContestRepository) GetContestParticipants(db database.Database, con
 }
 
 // GetContestParticipants indicates an expected call of GetContestParticipants.
-func (mr *MockContestRepositoryMockRecorder) GetContestParticipants(db, contestID, limit, offset, sort any) *gomock.Call {
+func (mr *MockContestRepositoryMockRecorder) GetContestParticipants(db, contestID, pagination any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetContestParticipants", reflect.TypeOf((*MockContestRepository)(nil).GetContestParticipants), db, contestID, limit, offset, sort)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetContestParticipants", reflect.TypeOf((*MockContestRepository)(nil).GetContestParticipants), db, contestID, pagination)
 }
 
 // GetContestTask mocks base method.
@@ -1779,9 +1779,9 @@ func (mr *MockContestRepositoryMockRecorder) GetContestTask(db, contestID, taskI
 }
 
 // GetContestTasksWithSettings mocks base method.
-func (m *MockContestRepository) GetContestTasksWithSettings(db database.Database, contestID int64, limit, offset int, sort, search string) ([]models.ContestTask, int64, error) {
+func (m *MockContestRepository) GetContestTasksWithSettings(db database.Database, contestID int64, pagination types.PaginationParams, search string) ([]models.ContestTask, int64, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetContestTasksWithSettings", db, contestID, limit, offset, sort, search)
+	ret := m.ctrl.Call(m, "GetContestTasksWithSettings", db, contestID, pagination, search)
 	ret0, _ := ret[0].([]models.ContestTask)
 	ret1, _ := ret[1].(int64)
 	ret2, _ := ret[2].(error)
@@ -1789,9 +1789,9 @@ func (m *MockContestRepository) GetContestTasksWithSettings(db database.Database
 }
 
 // GetContestTasksWithSettings indicates an expected call of GetContestTasksWithSettings.
-func (mr *MockContestRepositoryMockRecorder) GetContestTasksWithSettings(db, contestID, limit, offset, sort, search any) *gomock.Call {
+func (mr *MockContestRepositoryMockRecorder) GetContestTasksWithSettings(db, contestID, pagination, search any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetContestTasksWithSettings", reflect.TypeOf((*MockContestRepository)(nil).GetContestTasksWithSettings), db, contestID, limit, offset, sort, search)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetContestTasksWithSettings", reflect.TypeOf((*MockContestRepository)(nil).GetContestTasksWithSettings), db, contestID, pagination, search)
 }
 
 // GetContestsForUserWithStats mocks base method.
@@ -1870,9 +1870,9 @@ func (mr *MockContestRepositoryMockRecorder) GetPendingRegistrationRequests(db, 
 }
 
 // GetPublicContests mocks base method.
-func (m *MockContestRepository) GetPublicContests(db database.Database, userID int64, status types.ContestStatus, offset, limit int, sort string) ([]models.PublicContest, int64, error) {
+func (m *MockContestRepository) GetPublicContests(db database.Database, userID int64, status types.ContestStatus, pagination types.PaginationParams) ([]models.PublicContest, int64, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetPublicContests", db, userID, status, offset, limit, sort)
+	ret := m.ctrl.Call(m, "GetPublicContests", db, userID, status, pagination)
 	ret0, _ := ret[0].([]models.PublicContest)
 	ret1, _ := ret[1].(int64)
 	ret2, _ := ret[2].(error)
@@ -1880,9 +1880,9 @@ func (m *MockContestRepository) GetPublicContests(db database.Database, userID i
 }
 
 // GetPublicContests indicates an expected call of GetPublicContests.
-func (mr *MockContestRepositoryMockRecorder) GetPublicContests(db, userID, status, offset, limit, sort any) *gomock.Call {
+func (mr *MockContestRepositoryMockRecorder) GetPublicContests(db, userID, status, pagination any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetPublicContests", reflect.TypeOf((*MockContestRepository)(nil).GetPublicContests), db, userID, status, offset, limit, sort)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetPublicContests", reflect.TypeOf((*MockContestRepository)(nil).GetPublicContests), db, userID, status, pagination)
 }
 
 // GetRegistrationRequest mocks base method.

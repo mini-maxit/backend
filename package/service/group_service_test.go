@@ -108,7 +108,7 @@ func TestGetAllGroup(t *testing.T) {
 	paginationParams := schemas.PaginationParams{Limit: 10, Offset: 0, Sort: sortIDAsc}
 	t.Run("No groups", func(t *testing.T) {
 		currentUser := &schemas.User{ID: 1, Role: types.UserRoleAdmin}
-		gr.EXPECT().GetAll(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return([]models.Group{}, nil).Times(1)
+		gr.EXPECT().GetAll(gomock.Any(), gomock.Any()).Return([]models.Group{}, nil).Times(1)
 		groups, err := gs.GetAll(db, *currentUser, paginationParams)
 		require.NoError(t, err)
 		assert.Empty(t, groups)
@@ -116,7 +116,7 @@ func TestGetAllGroup(t *testing.T) {
 
 	t.Run("Success", func(t *testing.T) {
 		currentUser := &schemas.User{ID: 1, Role: types.UserRoleAdmin}
-		gr.EXPECT().GetAll(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return([]models.Group{
+		gr.EXPECT().GetAll(gomock.Any(), gomock.Any()).Return([]models.Group{
 			{
 				ID:        1,
 				Name:      testGroupName,
@@ -140,8 +140,6 @@ func TestGetAllGroup(t *testing.T) {
 		gr.EXPECT().GetAllForTeacher(
 			gomock.Any(),
 			currentUser.ID,
-			gomock.Any(),
-			gomock.Any(),
 			gomock.Any(),
 		).Return([]models.Group{
 			{

@@ -394,9 +394,7 @@ func TestGetAllCreatedTasks(t *testing.T) {
 		tr.EXPECT().GetAllCreated(
 			db,
 			adminUser.ID,
-			queryParams.Offset,
-			queryParams.Limit,
-			queryParams.Sort,
+			queryParams,
 		).Return([]models.Task{}, int64(0), nil).Times(1)
 		result, err := ts.GetAllCreated(db, adminUser, queryParams)
 		require.NoError(t, err)
@@ -412,9 +410,7 @@ func TestGetAllCreatedTasks(t *testing.T) {
 		tr.EXPECT().GetAllCreated(
 			db,
 			adminUser.ID,
-			queryParams.Offset,
-			queryParams.Limit,
-			queryParams.Sort,
+			queryParams,
 		).Return([]models.Task{
 			{
 				ID:        taskID,
@@ -439,9 +435,7 @@ func TestGetAllCreatedTasks(t *testing.T) {
 		tr.EXPECT().GetAllCreated(
 			db,
 			teacherUser.ID,
-			queryParams.Offset,
-			queryParams.Limit,
-			queryParams.Sort,
+			queryParams,
 		).Return([]models.Task{
 			{
 				ID:        taskID,
@@ -466,9 +460,7 @@ func TestGetAllCreatedTasks(t *testing.T) {
 		tr.EXPECT().GetAllCreated(
 			db,
 			teacherUser.ID,
-			queryParams.Offset,
-			queryParams.Limit,
-			queryParams.Sort,
+			queryParams,
 		).Return([]models.Task{
 			{
 				ID:        taskID,
@@ -1263,7 +1255,7 @@ func TestGetManagedTasks(t *testing.T) {
 	params := schemas.PaginationParams{Limit: 10, Offset: 0, Sort: sortIDAsc}
 
 	t.Run("teacher gets own managed tasks", func(t *testing.T) {
-		tr.EXPECT().GetAllForCollaborator(db, teacherUser.ID, false, params.Offset, params.Limit, params.Sort).
+		tr.EXPECT().GetAllForCollaborator(db, teacherUser.ID, false, params).
 			Return([]models.ManagedTask{{Task: models.Task{ID: 7, Title: testTaskTitle}, PermissionType: types.PermissionEdit}}, int64(1), nil)
 		result, err := ts.GetManagedTasks(db, teacherUser, false, params)
 		require.NoError(t, err)
@@ -1274,7 +1266,7 @@ func TestGetManagedTasks(t *testing.T) {
 	})
 
 	t.Run("admin gets all tasks with scope all", func(t *testing.T) {
-		tr.EXPECT().GetAllForCollaborator(db, adminUser.ID, true, params.Offset, params.Limit, params.Sort).
+		tr.EXPECT().GetAllForCollaborator(db, adminUser.ID, true, params).
 			Return([]models.ManagedTask{}, int64(0), nil)
 		_, err := ts.GetManagedTasks(db, adminUser, true, params)
 		require.NoError(t, err)

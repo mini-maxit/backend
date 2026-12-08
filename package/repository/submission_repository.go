@@ -16,27 +16,27 @@ type SubmissionRepository interface {
 	// Create creates a new submission and returns the submission ID.
 	Create(db database.Database, submission *models.Submission) (int64, error)
 	// GetAll returns all submissions. The submissions are paginated.
-	GetAll(db database.Database, limit, offset int, sort string) ([]models.Submission, int64, error)
+	GetAll(db database.Database, pagination types.PaginationParams) ([]models.Submission, int64, error)
 	// GetAllByUser returns all submissions by a user. The submissions are paginated.
-	GetAllByUser(db database.Database, userID int64, limit, offset int, sort string) ([]models.Submission, int64, error)
+	GetAllByUser(db database.Database, userID int64, pagination types.PaginationParams) ([]models.Submission, int64, error)
 	// GetTaskGroupsByUser aggregates a user's submissions per task, newest activity first. Optional contestID/taskID
 	// narrow the set; a non-nil teacherID restricts to tasks or contests that teacher created. Paginated by group.
 	GetTaskGroupsByUser(db database.Database, userID int64, contestID, taskID, teacherID *int64, limit, offset int) ([]SubmissionTaskGroup, int64, error)
 	// GetAllForGroup returns all submissions for a group. The submissions are paginated.
-	GetAllForGroup(db database.Database, groupID int64, limit, offset int, sort string) ([]models.Submission, int64, error)
+	GetAllForGroup(db database.Database, groupID int64, pagination types.PaginationParams) ([]models.Submission, int64, error)
 	// GetAllForTask returns all submissions for a task. The submissions are paginated.
-	GetAllForTask(db database.Database, taskID int64, limit, offset int, sort string) ([]models.Submission, int64, error)
+	GetAllForTask(db database.Database, taskID int64, pagination types.PaginationParams) ([]models.Submission, int64, error)
 	// GetAllForTaskByUser returns all submissions for a task by a user. The submissions are paginated.
-	GetAllForTaskByUser(db database.Database, taskID, userID int64, limit, offset int, sort string) ([]models.Submission, int64, error)
+	GetAllForTaskByUser(db database.Database, taskID, userID int64, pagination types.PaginationParams) ([]models.Submission, int64, error)
 	// GetAllForContest returns all submissions for a contest. The submissions are paginated.
 	// taskID (optional) narrows to one task, userSearch matches the submitter's name/surname,
 	// taskSearch matches the task title or ID.
-	GetAllForContest(db database.Database, contestID int64, taskID *int64, limit, offset int, sort, userSearch, taskSearch string) ([]models.Submission, int64, error)
+	GetAllForContest(db database.Database, contestID int64, taskID *int64, pagination types.PaginationParams, userSearch, taskSearch string) ([]models.Submission, int64, error)
 	// GetAllByUserFiltered returns a user's submissions narrowed by filter. The submissions are paginated.
-	GetAllByUserFiltered(db database.Database, userID int64, filter SubmissionFilter, limit, offset int, sort string) ([]models.Submission, int64, error)
+	GetAllByUserFiltered(db database.Database, userID int64, filter SubmissionFilter, pagination types.PaginationParams) ([]models.Submission, int64, error)
 	// GetAllForTeacher returns all submissions for a teacher, this includes submissions for tasks created by this teacher.
 	// The submissions are paginated.
-	GetAllForTeacher(db database.Database, currentUserID int64, limit, offset int, sort string) ([]models.Submission, int64, error)
+	GetAllForTeacher(db database.Database, currentUserID int64, pagination types.PaginationParams) ([]models.Submission, int64, error)
 	// GetLatestSubmissionForTaskByUser returns the latest submission for a task by a user.
 	GetLatestForTaskByUser(db database.Database, taskID, userID int64) (*models.Submission, error)
 	// Get returns a submission by its ID.
@@ -66,7 +66,7 @@ type SubmissionRepository interface {
 
 type submissionRepository struct{}
 
-func (us *submissionRepository) GetAll(db database.Database, limit, offset int, sort string) ([]models.Submission, int64, error) {
+func (us *submissionRepository) GetAll(db database.Database, pagination types.PaginationParams) ([]models.Submission, int64, error) {
 	tx := db.GetInstance()
 	submissions := []models.Submission{}
 	var totalCount int64
@@ -77,7 +77,7 @@ func (us *submissionRepository) GetAll(db database.Database, limit, offset int, 
 		return nil, 0, err
 	}
 
-	paginatedTx, err := utils.ApplyPaginationAndSort(tx, limit, offset, sort)
+	paginatedTx, err := utils.ApplyPaginationAndSort(tx, pagination)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -98,8 +98,7 @@ func (us *submissionRepository) GetAll(db database.Database, limit, offset int, 
 func (us *submissionRepository) GetAllForTeacher(
 	db database.Database,
 	userID int64,
-	limit, offset int,
-	sort string,
+	pagination types.PaginationParams,
 ) ([]models.Submission, int64, error) {
 	tx := db.GetInstance()
 	submissions := []models.Submission{}
@@ -118,7 +117,7 @@ func (us *submissionRepository) GetAllForTeacher(
 	}
 
 	// Apply pagination and get results
-	tx, err = utils.ApplyPaginationAndSort(tx, limit, offset, sort)
+	tx, err = utils.ApplyPaginationAndSort(tx, pagination)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -163,8 +162,7 @@ func (us *submissionRepository) Get(db database.Database, submissionID int64) (*
 func (us *submissionRepository) GetAllByUser(
 	db database.Database,
 	userID int64,
-	limit, offset int,
-	sort string,
+	pagination types.PaginationParams,
 ) ([]models.Submission, int64, error) {
 	tx := db.GetInstance()
 	submissions := []models.Submission{}
@@ -176,7 +174,7 @@ func (us *submissionRepository) GetAllByUser(
 		return nil, 0, err
 	}
 
-	paginatedTx, err := utils.ApplyPaginationAndSort(tx, limit, offset, sort)
+	paginatedTx, err := utils.ApplyPaginationAndSort(tx, pagination)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -198,8 +196,7 @@ func (us *submissionRepository) GetAllByUser(
 func (us *submissionRepository) GetAllForGroup(
 	db database.Database,
 	groupID int64,
-	limit, offset int,
-	sort string,
+	pagination types.PaginationParams,
 ) ([]models.Submission, int64, error) {
 	tx := db.GetInstance()
 	submissions := []models.Submission{}
@@ -216,7 +213,7 @@ func (us *submissionRepository) GetAllForGroup(
 		return nil, 0, err
 	}
 
-	paginatedTx, err := utils.ApplyPaginationAndSort(tx, limit, offset, sort)
+	paginatedTx, err := utils.ApplyPaginationAndSort(tx, pagination)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -241,8 +238,7 @@ func (us *submissionRepository) GetAllForGroup(
 func (us *submissionRepository) GetAllForTask(
 	db database.Database,
 	taskID int64,
-	limit, offset int,
-	sort string,
+	pagination types.PaginationParams,
 ) ([]models.Submission, int64, error) {
 	tx := db.GetInstance()
 	submissions := []models.Submission{}
@@ -254,7 +250,7 @@ func (us *submissionRepository) GetAllForTask(
 		return nil, 0, err
 	}
 
-	paginatedTx, err := utils.ApplyPaginationAndSort(tx, limit, offset, sort)
+	paginatedTx, err := utils.ApplyPaginationAndSort(tx, pagination)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -277,13 +273,12 @@ func (us *submissionRepository) GetAllForTask(
 func (us *submissionRepository) GetAllForTaskTeacher(
 	db database.Database,
 	taskID, userID int64,
-	limit, offset int,
-	sort string,
+	pagination types.PaginationParams,
 ) ([]models.Submission, error) {
 	tx := db.GetInstance()
 	submissions := []models.Submission{}
 
-	tx, err := utils.ApplyPaginationAndSort(tx, limit, offset, sort)
+	tx, err := utils.ApplyPaginationAndSort(tx, pagination)
 	if err != nil {
 		return nil, err
 	}
@@ -307,13 +302,12 @@ func (us *submissionRepository) GetAllForTaskTeacher(
 func (us *submissionRepository) GetAllForTaskStudent(
 	db database.Database,
 	taskID, studentID int64,
-	limit, offset int,
-	sort string,
+	pagination types.PaginationParams,
 ) ([]models.Submission, error) {
 	tx := db.GetInstance()
 	submissions := []models.Submission{}
 
-	tx, err := utils.ApplyPaginationAndSort(tx, limit, offset, sort)
+	tx, err := utils.ApplyPaginationAndSort(tx, pagination)
 	if err != nil {
 		return nil, err
 	}
@@ -400,8 +394,7 @@ func (us *submissionRepository) GetPendingSubmissions(db database.Database, limi
 func (us *submissionRepository) GetAllForTaskByUser(
 	db database.Database,
 	taskID, userID int64,
-	limit, offset int,
-	sort string,
+	pagination types.PaginationParams,
 ) ([]models.Submission, int64, error) {
 	tx := db.GetInstance()
 	submissions := []models.Submission{}
@@ -415,7 +408,7 @@ func (us *submissionRepository) GetAllForTaskByUser(
 		return nil, 0, err
 	}
 
-	paginatedTx, err := utils.ApplyPaginationAndSort(tx, limit, offset, sort)
+	paginatedTx, err := utils.ApplyPaginationAndSort(tx, pagination)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -506,8 +499,8 @@ func (us *submissionRepository) GetAllForContest(
 	db database.Database,
 	contestID int64,
 	taskID *int64,
-	limit, offset int,
-	sort, userSearch, taskSearch string,
+	pagination types.PaginationParams,
+	userSearch, taskSearch string,
 ) ([]models.Submission, int64, error) {
 	tx := db.GetInstance()
 	submissions := []models.Submission{}
@@ -538,7 +531,7 @@ func (us *submissionRepository) GetAllForContest(
 		return nil, 0, err
 	}
 
-	paginatedTx, err := utils.ApplyPaginationAndSort(tx, limit, offset, sort)
+	paginatedTx, err := utils.ApplyPaginationAndSort(tx, pagination)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -570,8 +563,7 @@ func (us *submissionRepository) GetAllByUserFiltered(
 	db database.Database,
 	userID int64,
 	filter SubmissionFilter,
-	limit, offset int,
-	sort string,
+	pagination types.PaginationParams,
 ) ([]models.Submission, int64, error) {
 	tx := db.GetInstance()
 	scope := func(q *gorm.DB) *gorm.DB {
@@ -594,7 +586,7 @@ func (us *submissionRepository) GetAllByUserFiltered(
 		return nil, 0, err
 	}
 
-	tx, err := utils.ApplyPaginationAndSort(tx, limit, offset, sort)
+	tx, err := utils.ApplyPaginationAndSort(tx, pagination)
 	if err != nil {
 		return nil, 0, err
 	}

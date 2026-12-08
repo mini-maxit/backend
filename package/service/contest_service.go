@@ -312,7 +312,7 @@ func (cs *contestService) GetTasksForContest(db database.Database, currentUser *
 		paginationParams.Sort = "position:asc"
 	}
 
-	relations, totalCount, err := cs.contestRepository.GetContestTasksWithSettings(db, contestID, paginationParams.Limit, paginationParams.Offset, paginationParams.Sort, search)
+	relations, totalCount, err := cs.contestRepository.GetContestTasksWithSettings(db, contestID, paginationParams, search)
 	if err != nil {
 		return schemas.PaginatedResult[[]schemas.ContestTask]{}, err
 	}
@@ -453,7 +453,7 @@ func (cs *contestService) GetAssignableTasks(db database.Database, currentUser *
 	if currentUser.Role != types.UserRoleAdmin {
 		collaboratorID = &currentUser.ID
 	}
-	tasks, totalCount, err := cs.contestRepository.GetAssignableTasks(db, contestID, collaboratorID, paginationParams.Limit, paginationParams.Offset, paginationParams.Sort, search)
+	tasks, totalCount, err := cs.contestRepository.GetAssignableTasks(db, contestID, collaboratorID, paginationParams, search)
 	if err != nil {
 		return schemas.PaginatedResult[[]schemas.Task]{}, err
 	}
@@ -811,7 +811,7 @@ func (cs *contestService) GetContestsCreatedByUser(db database.Database, userID 
 		paginationParams.Sort = defaultContestSort
 	}
 
-	contests, totalCount, err := cs.contestRepository.GetAllForCreator(db, userID, paginationParams.Offset, paginationParams.Limit, paginationParams.Sort)
+	contests, totalCount, err := cs.contestRepository.GetAllForCreator(db, userID, paginationParams)
 	if err != nil {
 		return schemas.PaginatedResult[[]schemas.CreatedContest]{}, err
 	}
@@ -833,7 +833,7 @@ func (cs *contestService) GetManagedContests(db database.Database, currentUser *
 		paginationParams.Sort = defaultContestSort
 	}
 
-	contests, totalCount, err := cs.contestRepository.GetAllForCollaborator(db, currentUser.ID, all, paginationParams.Offset, paginationParams.Limit, paginationParams.Sort)
+	contests, totalCount, err := cs.contestRepository.GetAllForCollaborator(db, currentUser.ID, all, paginationParams)
 	if err != nil {
 		return schemas.PaginatedResult[[]schemas.ManagedContest]{}, err
 	}
@@ -1182,7 +1182,7 @@ func (cs *contestService) GetContestParticipants(db database.Database, currentUs
 	}
 
 	// Get effective participants
-	participants, totalCount, err := cs.contestRepository.GetContestParticipants(db, contestID, paginationParams.Limit, paginationParams.Offset, paginationParams.Sort)
+	participants, totalCount, err := cs.contestRepository.GetContestParticipants(db, contestID, paginationParams)
 	if err != nil {
 		return schemas.PaginatedResult[[]schemas.ContestParticipantAccess]{}, err
 	}
@@ -1238,7 +1238,7 @@ func (cs *contestService) GetAssignableParticipants(db database.Database, curren
 	}
 
 	// Get assignable participants
-	assignableUsers, totalCount, err := cs.contestRepository.GetAssignableParticipants(db, contestID, paginationParams.Limit, paginationParams.Offset, paginationParams.Sort)
+	assignableUsers, totalCount, err := cs.contestRepository.GetAssignableParticipants(db, contestID, paginationParams)
 	if err != nil {
 		return schemas.PaginatedResult[[]schemas.User]{}, err
 	}
@@ -1318,7 +1318,7 @@ func (cs *contestService) GetPublicContests(db database.Database, currentUser *s
 	if paginationParams.Sort == "" {
 		paginationParams.Sort = defaultContestSort
 	}
-	contests, totalCount, err := cs.contestRepository.GetPublicContests(db, currentUser.ID, status, paginationParams.Offset, paginationParams.Limit, paginationParams.Sort)
+	contests, totalCount, err := cs.contestRepository.GetPublicContests(db, currentUser.ID, status, paginationParams)
 	if err != nil {
 		return schemas.PaginatedResult[[]schemas.PublicContest]{}, err
 	}
