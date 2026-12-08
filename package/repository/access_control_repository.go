@@ -5,6 +5,7 @@ import (
 
 	"github.com/mini-maxit/backend/internal/database"
 	"github.com/mini-maxit/backend/package/domain/models"
+	"github.com/mini-maxit/backend/package/domain/schemas"
 	"github.com/mini-maxit/backend/package/domain/types"
 	"github.com/mini-maxit/backend/package/utils"
 	"gorm.io/gorm"
@@ -20,7 +21,7 @@ type AccessControlRepository interface {
 	RemoveAccess(db database.Database, resourceType types.ResourceType, resourceID, userID int64) error
 	GetUserPermission(db database.Database, resourceType types.ResourceType, resourceID, userID int64) (types.Permission, error)
 	// GetAssignableUsers returns teachers without any access entry for the given resource. Supports pagination and sorting.
-	GetAssignableUsers(db database.Database, resourceType types.ResourceType, resourceID int64, limit, offset int, sort string) ([]models.User, int64, error)
+	GetAssignableUsers(db database.Database, resourceType types.ResourceType, resourceID int64, pagination schemas.PaginationParams) ([]models.User, int64, error)
 }
 
 type accessControlRepository struct{}
@@ -100,7 +101,7 @@ func NewAccessControlRepository() AccessControlRepository {
 }
 
 // GetAssignableUsers returns teachers who currently do not have any access entry for the given resource.
-func (r *accessControlRepository) GetAssignableUsers(db database.Database, resourceType types.ResourceType, resourceID int64, limit, offset int, sort string) ([]models.User, int64, error) {
+func (r *accessControlRepository) GetAssignableUsers(db database.Database, resourceType types.ResourceType, resourceID int64, pagination schemas.PaginationParams) ([]models.User, int64, error) {
 	tx := db.GetInstance()
 
 	// Count total assignable teachers (without existing access for the resource)
@@ -114,7 +115,7 @@ func (r *accessControlRepository) GetAssignableUsers(db database.Database, resou
 	}
 
 	// Apply pagination and sorting
-	paginatedTx, err := utils.ApplyPaginationAndSort(tx, limit, offset, sort)
+	paginatedTx, err := utils.ApplyPaginationAndSort(tx, pagination)
 	if err != nil {
 		return nil, 0, err
 	}

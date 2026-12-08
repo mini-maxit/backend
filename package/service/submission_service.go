@@ -129,7 +129,7 @@ func (ss *submissionService) getFilteredSubmissions(
 	}
 
 	submissionModels, totalCount, err := ss.submissionRepository.GetAllByUserFiltered(
-		db, targetUserID, filter, paginationParams.Limit, paginationParams.Offset, paginationParams.Sort)
+		db, targetUserID, filter, paginationParams)
 	if err != nil {
 		ss.logger.Errorf("Error getting filtered submissions: %v", err.Error())
 		return nil, 0, err
@@ -227,17 +227,13 @@ func (ss *submissionService) getUnfilteredSubmissions(
 	var totalCount int64
 	var err error
 
-	limit := paginationParams.Limit
-	offset := paginationParams.Offset
-	sort := paginationParams.Sort
-
 	switch user.Role {
 	case types.UserRoleAdmin:
-		submissionModels, totalCount, err = ss.submissionRepository.GetAll(db, limit, offset, sort)
+		submissionModels, totalCount, err = ss.submissionRepository.GetAll(db, paginationParams)
 	case types.UserRoleStudent:
-		submissionModels, totalCount, err = ss.submissionRepository.GetAllByUser(db, user.ID, limit, offset, sort)
+		submissionModels, totalCount, err = ss.submissionRepository.GetAllByUser(db, user.ID, paginationParams)
 	case types.UserRoleTeacher:
-		submissionModels, totalCount, err = ss.submissionRepository.GetAllForTeacher(db, user.ID, limit, offset, sort)
+		submissionModels, totalCount, err = ss.submissionRepository.GetAllForTeacher(db, user.ID, paginationParams)
 	}
 
 	if err != nil {
@@ -307,7 +303,7 @@ func (ss *submissionService) GetAllForUser(
 		paginationParams.Sort = defaultSortOrder
 	}
 
-	submissionModels, totalCount, err := ss.submissionRepository.GetAllByUser(db, userID, paginationParams.Limit, paginationParams.Offset, paginationParams.Sort)
+	submissionModels, totalCount, err := ss.submissionRepository.GetAllByUser(db, userID, paginationParams)
 	if err != nil {
 		ss.logger.Errorf("Error getting all submissions for user: %v", err.Error())
 		return nil, err
@@ -356,7 +352,7 @@ func (ss *submissionService) GetAllForGroup(
 	switch user.Role {
 	case types.UserRoleAdmin:
 		// Admin is allowed to view all submissions
-		submissionModels, totalCount, err = ss.submissionRepository.GetAllForGroup(db, groupID, paginationParams.Limit, paginationParams.Offset, paginationParams.Sort)
+		submissionModels, totalCount, err = ss.submissionRepository.GetAllForGroup(db, groupID, paginationParams)
 	case types.UserRoleStudent:
 		// Student is only allowed to view their own submissions
 		return nil, 0, errors.ErrPermissionDenied
@@ -369,7 +365,7 @@ func (ss *submissionService) GetAllForGroup(
 		if er := ss.accessControlService.CanUserAccess(db, types.ResourceTypeGroup, groupID, user, types.PermissionEdit); er != nil {
 			return nil, 0, errors.ErrPermissionDenied
 		}
-		submissionModels, totalCount, err = ss.submissionRepository.GetAllForGroup(db, groupID, paginationParams.Limit, paginationParams.Offset, paginationParams.Sort)
+		submissionModels, totalCount, err = ss.submissionRepository.GetAllForGroup(db, groupID, paginationParams)
 	}
 
 	if err != nil {
@@ -401,7 +397,7 @@ func (ss *submissionService) GetAllForTask(
 	var totalCount int64
 	switch user.Role {
 	case types.UserRoleAdmin:
-		submissionModel, totalCount, err = ss.submissionRepository.GetAllForTask(db, taskID, paginationParams.Limit, paginationParams.Offset, paginationParams.Sort)
+		submissionModel, totalCount, err = ss.submissionRepository.GetAllForTask(db, taskID, paginationParams)
 	case types.UserRoleTeacher:
 		if _, er := ss.taskService.Get(db, user, taskID); er != nil {
 			return nil, er
@@ -409,7 +405,7 @@ func (ss *submissionService) GetAllForTask(
 		if er := ss.accessControlService.CanUserAccess(db, types.ResourceTypeTask, taskID, user, types.PermissionEdit); er != nil {
 			return nil, errors.ErrPermissionDenied
 		}
-		submissionModel, totalCount, err = ss.submissionRepository.GetAllForTask(db, taskID, paginationParams.Limit, paginationParams.Offset, paginationParams.Sort)
+		submissionModel, totalCount, err = ss.submissionRepository.GetAllForTask(db, taskID, paginationParams)
 	case types.UserRoleStudent:
 		isAssigned, er := ss.userService.IsTaskAssignedToUser(db, user.ID, taskID)
 		if er != nil {
@@ -418,7 +414,7 @@ func (ss *submissionService) GetAllForTask(
 		if !isAssigned {
 			return nil, errors.ErrPermissionDenied
 		}
-		submissionModel, totalCount, err = ss.submissionRepository.GetAllForTaskByUser(db, taskID, user.ID, paginationParams.Limit, paginationParams.Offset, paginationParams.Sort)
+		submissionModel, totalCount, err = ss.submissionRepository.GetAllForTaskByUser(db, taskID, user.ID, paginationParams)
 	}
 
 	if err != nil {
@@ -453,13 +449,13 @@ func (ss *submissionService) GetAllForContest(
 	switch user.Role {
 	case types.UserRoleAdmin:
 		// Admin is allowed to view all submissions for the contest
-		submissionModels, totalCount, err = ss.submissionRepository.GetAllForContest(db, contestID, taskID, paginationParams.Limit, paginationParams.Offset, paginationParams.Sort, userSearch, taskSearch)
+		submissionModels, totalCount, err = ss.submissionRepository.GetAllForContest(db, contestID, taskID, paginationParams, userSearch, taskSearch)
 	case types.UserRoleTeacher:
 		// Teacher is allowed to view all submissions for contests they created
 		if err := ss.accessControlService.CanUserAccess(db, types.ResourceTypeContest, contestID, user, types.PermissionEdit); err != nil {
 			return nil, errors.ErrPermissionDenied
 		}
-		submissionModels, totalCount, err = ss.submissionRepository.GetAllForContest(db, contestID, taskID, paginationParams.Limit, paginationParams.Offset, paginationParams.Sort, userSearch, taskSearch)
+		submissionModels, totalCount, err = ss.submissionRepository.GetAllForContest(db, contestID, taskID, paginationParams, userSearch, taskSearch)
 	case types.UserRoleStudent:
 		// Students are not allowed to view all submissions for a contest
 		return nil, errors.ErrPermissionDenied

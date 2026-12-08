@@ -68,7 +68,7 @@ func TestContestService_GetPublicContests_RegistrationStatus(t *testing.T) {
 		{Contest: models.Contest{ID: 4, EndAt: &past}},
 		{Contest: models.Contest{ID: 5, EndAt: &future}, CreatorName: testCreatorName, ParticipantCount: 3, TaskCount: 2},
 	}
-	cr.EXPECT().GetPublicContests(db, student.ID, types.ContestStatusOngoing, 0, 10, "created_at:desc").Return(contests, int64(5), nil)
+	cr.EXPECT().GetPublicContests(db, student.ID, types.ContestStatusOngoing, schemas.PaginationParams{Limit: 10, Offset: 0, Sort: "created_at:desc"}).Return(contests, int64(5), nil)
 
 	result, err := cs.GetPublicContests(db, student, types.ContestStatusOngoing, schemas.PaginationParams{Limit: 10})
 

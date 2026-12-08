@@ -151,12 +151,12 @@ func (gs *groupService) GetAll(
 
 	switch currentUser.Role {
 	case types.UserRoleAdmin:
-		groups, err = gs.groupRepository.GetAll(db, paginationParams.Offset, paginationParams.Limit, paginationParams.Sort)
+		groups, err = gs.groupRepository.GetAll(db, paginationParams)
 		if err != nil {
 			return nil, err
 		}
 	case types.UserRoleTeacher:
-		groups, err = gs.groupRepository.GetAllForTeacher(db, currentUser.ID, paginationParams.Offset, paginationParams.Limit, paginationParams.Sort)
+		groups, err = gs.groupRepository.GetAllForTeacher(db, currentUser.ID, paginationParams)
 		if err != nil {
 			return nil, err
 		}

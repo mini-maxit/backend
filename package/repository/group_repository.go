@@ -5,6 +5,7 @@ import (
 
 	"github.com/mini-maxit/backend/internal/database"
 	"github.com/mini-maxit/backend/package/domain/models"
+	"github.com/mini-maxit/backend/package/domain/schemas"
 	"github.com/mini-maxit/backend/package/domain/types"
 	"github.com/mini-maxit/backend/package/utils"
 )
@@ -23,9 +24,9 @@ type GroupRepository interface {
 	// Get group by id
 	Get(db database.Database, groupID int64) (*models.Group, error)
 	// GetAll returns all groups with pagination and sorting
-	GetAll(db database.Database, offset int, limit int, sort string) ([]models.Group, error)
+	GetAll(db database.Database, pagination schemas.PaginationParams) ([]models.Group, error)
 	// GetAllForTeacher returns all groups the teacher has access to with pagination and sorting
-	GetAllForTeacher(db database.Database, teacherID int64, offset int, limit int, sort string) ([]models.Group, error)
+	GetAllForTeacher(db database.Database, teacherID int64, pagination schemas.PaginationParams) ([]models.Group, error)
 	// GetUsers returns all users that belong to group
 	GetUsers(db database.Database, groupID int64) ([]models.User, error)
 	// UserBelongsTo checks if user belongs to group
@@ -73,10 +74,10 @@ func (gr *groupRepository) Edit(db database.Database, groupID int64, group *mode
 	return gr.Get(db, groupID)
 }
 
-func (gr *groupRepository) GetAll(db database.Database, offset int, limit int, sort string) ([]models.Group, error) {
+func (gr *groupRepository) GetAll(db database.Database, pagination schemas.PaginationParams) ([]models.Group, error) {
 	tx := db.GetInstance()
 	var groups []models.Group
-	paginatedTx, err := utils.ApplyPaginationAndSort(tx, limit, offset, sort)
+	paginatedTx, err := utils.ApplyPaginationAndSort(tx, pagination)
 	if err != nil {
 		return nil, err
 	}
@@ -90,11 +91,10 @@ func (gr *groupRepository) GetAll(db database.Database, offset int, limit int, s
 func (gr *groupRepository) GetAllForTeacher(
 	db database.Database,
 	userID int64,
-	offset, limit int,
-	sort string,
+	pagination schemas.PaginationParams,
 ) ([]models.Group, error) {
 	tx := db.GetInstance()
-	paginatedTx, err := utils.ApplyPaginationAndSort(tx, limit, offset, sort)
+	paginatedTx, err := utils.ApplyPaginationAndSort(tx, pagination)
 	if err != nil {
 		return nil, err
 	}

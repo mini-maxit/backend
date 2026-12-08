@@ -164,9 +164,7 @@ func TestGetAllUsers(t *testing.T) {
 	t.Run("No users", func(t *testing.T) {
 		ur.EXPECT().GetAll(
 			db,
-			paginationParams.Limit,
-			paginationParams.Offset,
-			paginationParams.Sort,
+			paginationParams,
 			"",
 			"",
 			false,
@@ -186,9 +184,7 @@ func TestGetAllUsers(t *testing.T) {
 		}
 		ur.EXPECT().GetAll(
 			db,
-			paginationParams.Limit,
-			paginationParams.Offset,
-			paginationParams.Sort,
+			paginationParams,
 			"",
 			"",
 			false,

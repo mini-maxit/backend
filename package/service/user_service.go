@@ -67,7 +67,7 @@ func (us *userService) GetAll(db database.Database, paginationParams schemas.Pag
 		paginationParams.Sort = "role:desc"
 	}
 
-	userModels, totalCount, err := us.userRepository.GetAll(db, paginationParams.Limit, paginationParams.Offset, paginationParams.Sort, search, role, deleted)
+	userModels, totalCount, err := us.userRepository.GetAll(db, paginationParams, search, role, deleted)
 	if err != nil {
 		us.logger.Errorf("Error getting all users: %v", err.Error())
 		return schemas.PaginatedResult[[]schemas.User]{}, err

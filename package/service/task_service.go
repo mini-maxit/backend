@@ -167,7 +167,7 @@ func (ts *taskService) GetAllCreated(
 	if paginationParams.Sort == "" {
 		paginationParams.Sort = defaultTaskSort
 	}
-	tasks, totalCount, err := ts.taskRepository.GetAllCreated(db, currentUser.ID, paginationParams.Offset, paginationParams.Limit, paginationParams.Sort)
+	tasks, totalCount, err := ts.taskRepository.GetAllCreated(db, currentUser.ID, paginationParams)
 	if err != nil {
 		ts.logger.Errorf("Error getting all created tasks: %v", err.Error())
 		return schemas.PaginatedResult[[]schemas.Task]{}, err
@@ -198,7 +198,7 @@ func (ts *taskService) GetManagedTasks(
 	if paginationParams.Sort == "" {
 		paginationParams.Sort = defaultTaskSort
 	}
-	tasks, totalCount, err := ts.taskRepository.GetAllForCollaborator(db, currentUser.ID, all, paginationParams.Offset, paginationParams.Limit, paginationParams.Sort)
+	tasks, totalCount, err := ts.taskRepository.GetAllForCollaborator(db, currentUser.ID, all, paginationParams)
 	if err != nil {
 		ts.logger.Errorf("Error getting managed tasks: %v", err.Error())
 		return schemas.PaginatedResult[[]schemas.ManagedTask]{}, err
