@@ -122,24 +122,14 @@ func (ss *submissionService) getFilteredSubmissions(
 		return nil, 0, err
 	}
 
-	// Fetch submissions based on filters and user role
-	limit := paginationParams.Limit
-	offset := paginationParams.Offset
-	sort := paginationParams.Sort
-
-	var submissionModels []models.Submission
-	var err error
-	var totalCount int64
-
-	// For teachers viewing other users' submissions, use teacher-specific repository methods
-	// that filter at the database level using JOINs
+	filter := repository.SubmissionFilter{ContestID: contestID, TaskID: taskID}
+	// Teachers viewing other users only see submissions to tasks or contests they can access.
 	if user.Role == types.UserRoleTeacher && targetUserID != user.ID {
-		submissionModels, totalCount, err = ss.fetchSubmissionsByFiltersForTeacher(db, targetUserID, user.ID, contestID, taskID, limit, offset, sort)
-	} else {
-		// For admins and users viewing their own submissions, use standard repository methods
-		submissionModels, totalCount, err = ss.fetchSubmissionsByFilters(db, targetUserID, contestID, taskID, limit, offset, sort)
+		filter.TeacherID = &user.ID
 	}
 
+	submissionModels, totalCount, err := ss.submissionRepository.GetAllByUserFiltered(
+		db, targetUserID, filter, paginationParams.Limit, paginationParams.Offset, paginationParams.Sort)
 	if err != nil {
 		ss.logger.Errorf("Error getting filtered submissions: %v", err.Error())
 		return nil, 0, err
@@ -226,44 +216,6 @@ func (ss *submissionService) GetGroups(
 	}
 	result := schemas.NewPaginatedResult(groups, paginationParams.Offset, paginationParams.Limit, totalCount)
 	return &result, nil
-}
-
-func (ss *submissionService) fetchSubmissionsByFiltersForTeacher(
-	db database.Database,
-	userID, teacherID int64,
-	contestID, taskID *int64,
-	limit, offset int,
-	sort string,
-) ([]models.Submission, int64, error) {
-	if contestID != nil && taskID != nil {
-		return ss.submissionRepository.GetAllByUserForContestAndTaskByTeacher(db, userID, *contestID, *taskID, teacherID, limit, offset, sort)
-	} else if contestID != nil {
-		return ss.submissionRepository.GetAllByUserForContestByTeacher(db, userID, *contestID, teacherID, limit, offset, sort)
-	} else if taskID != nil {
-		return ss.submissionRepository.GetAllByUserForTaskByTeacher(db, userID, *taskID, teacherID, limit, offset, sort)
-	}
-	return ss.submissionRepository.GetAllByUserForTeacher(db, userID, teacherID, limit, offset, sort)
-}
-
-func (ss *submissionService) fetchSubmissionsByFilters(
-	db database.Database,
-	userID int64,
-	contestID, taskID *int64,
-	limit, offset int,
-	sort string,
-) ([]models.Submission, int64, error) {
-	if contestID != nil && taskID != nil {
-		return ss.submissionRepository.GetAllByUserForContestAndTask(db, userID, *contestID, *taskID, limit, offset, sort)
-	} else if contestID != nil {
-		return ss.submissionRepository.GetAllByUserForContest(db, userID, *contestID, limit, offset, sort)
-	} else if taskID != nil {
-		return ss.submissionRepository.GetAllByUserForTask(db, userID, *taskID, limit, offset, sort)
-	}
-	models, totalCount, err := ss.submissionRepository.GetAllByUser(db, userID, limit, offset, sort)
-	if err != nil {
-		return nil, 0, err
-	}
-	return models, totalCount, nil
 }
 
 func (ss *submissionService) getUnfilteredSubmissions(
