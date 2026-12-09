@@ -29,7 +29,7 @@ func NewPostgresDB(cfg *config.Config) (*PostgresDB, error) {
 		cfg.DB.Name,
 		cfg.DB.Password,
 	)
-	log.Infof("Connecting to the database: %s", databaseURL)
+	log.Infof("Connecting to the database: host=%s port=%d user=%s dbname=%s", cfg.DB.Host, cfg.DB.Port, cfg.DB.User, cfg.DB.Name)
 	db, err := Retry(func() (*gorm.DB, error) { return gorm.Open(postgres.Open(databaseURL), GormConfig) },
 		ConnectRetryDelays, time.Sleep, log)
 	if err != nil {
