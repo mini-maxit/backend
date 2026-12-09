@@ -47,7 +47,7 @@ func NewInitialization(cfg *config.Config) *Initialization {
 
 	db, err := database.NewPostgresDB(cfg)
 	if err != nil {
-		log.Panicf("Failed to connect to database: %s", err.Error())
+		log.Fatalf("Failed to connect to database: %s", err.Error())
 	}
 
 	// Repositories
