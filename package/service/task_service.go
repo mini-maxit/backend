@@ -2,8 +2,6 @@ package service
 
 import (
 	"fmt"
-	"os"
-	"strings"
 	"time"
 
 	"github.com/mini-maxit/backend/internal/database"
@@ -39,8 +37,6 @@ type TaskService interface {
 	GetLimits(db database.Database, currentUser *schemas.User, taskID int64) ([]schemas.TestCase, error)
 	// GetMyLiveTasks retrieves live assigned tasks grouped by contests and non-contest tasks with submission statistics.
 	GetMyLiveTasks(db database.Database, currentUser *schemas.User, paginationParams schemas.PaginationParams) (*schemas.MyTasksResponse, error)
-	// ParseTestCase parses the input and output files from an archive.
-	ParseTestCase(archivePath string) (int, error)
 	// ProcessAndUpload processes and uploads input and output files for a task.
 	ProcessAndUpload(db database.Database, currentUser *schemas.User, taskID int64, archivePath string) error
 	// PutLimits updates limits associated with each input/output.
@@ -260,94 +256,6 @@ func (ts *taskService) Edit(db database.Database, currentUser *schemas.User, tas
 	return nil
 }
 
-func (ts *taskService) ParseTestCase(archivePath string) (int, error) {
-	// Unzip the archive
-	// Extract the input and output files
-	// Validate correct number of input and output files and naming
-	// Count the number of input and output files
-	archive, err := os.Open(archivePath)
-	if err != nil {
-		return -1, errors.ErrFileOpen
-	}
-	defer archive.Close()
-	tempDir, err := os.MkdirTemp(os.TempDir(), "task-upload-archive")
-	if err != nil {
-		return -1, errors.ErrTempDirCreate
-	}
-	defer os.RemoveAll(tempDir)
-	err = utils.DecompressArchive(archive, tempDir)
-	if err != nil {
-		ts.logger.Errorf("Error decompressing archive %s: %v", archivePath, err)
-		return -1, errors.ErrDecompressArchive
-	}
-	entries, err := os.ReadDir(tempDir)
-	if err != nil {
-		return -1, fmt.Errorf("failed to read temp directory: %w", err)
-	}
-	// Sometime archive contain a single directory which was archived, use it
-	if len(entries) == 1 {
-		if entries[0].IsDir() {
-			tempDir = tempDir + "/" + entries[0].Name()
-		} else {
-			return -1, errors.ErrInvalidArchive
-		}
-	}
-
-	inputFiles, err := os.ReadDir(tempDir + "/input")
-	if err != nil {
-		return -1, errors.ErrNoInputDirectory
-	}
-	outputFiles, err := os.ReadDir(tempDir + "/output")
-	if err != nil {
-		return -1, errors.ErrNoOutputDirectory
-	}
-	if len(inputFiles) != len(outputFiles) {
-		return -1, errors.ErrIOCountMismatch
-	}
-	for _, file := range inputFiles {
-		if file.IsDir() {
-			return -1, errors.ErrInputContainsDir
-		}
-		filenameList := strings.Split(file.Name(), ".")
-		if len(filenameList) != 2 {
-			return -1, fmt.Errorf(
-				"input file name is not formatted correctly. Expected format: <filename>.<extension> but got %s",
-				file.Name(),
-			) // TODO: change this
-		}
-		filename := filenameList[0]
-		ext := filenameList[1]
-		if ext != "in" {
-			return -1, errors.ErrInvalidInExtention
-		}
-		found := false
-		for _, outputFile := range outputFiles {
-			if file.IsDir() {
-				return -1, errors.ErrOutputContainsDir
-			}
-			outputFilenameList := strings.Split(outputFile.Name(), ".")
-			if len(outputFilenameList) != 2 {
-				return -1, fmt.Errorf(
-					"output file name is not formatted correctly. Expected format: <filename>.<extension> but got %s",
-					outputFile.Name(),
-				) // TODO: create a wrapper error to solve this.
-			}
-			outputFilename := outputFilenameList[0]
-			if outputFilenameList[1] != "out" {
-				return -1, errors.ErrInvalidOutExtention
-			}
-			if filename == outputFilename {
-				found = true
-				break
-			}
-		}
-		if !found {
-			return -1, fmt.Errorf("input file %s does not have a corresponding output file", filename)
-		}
-	}
-	return len(inputFiles), nil
-}
-
 func (ts *taskService) ProcessAndUpload(db database.Database, currentUser *schemas.User, taskID int64, archivePath string) error {
 	// Check permissions using collaborator system - need edit permission
 	err := ts.hasTaskPermission(db, taskID, currentUser, types.PermissionEdit)
@@ -478,12 +386,6 @@ func (ts *taskService) PutLimits(
 	}
 
 	return nil
-}
-
-func (ts *taskService) updateModel(currentModel *models.Task, updateInfo *schemas.EditTask) {
-	if updateInfo.Title != nil {
-		currentModel.Title = *updateInfo.Title
-	}
 }
 
 func TaskToSchema(model *models.Task) *schemas.Task {

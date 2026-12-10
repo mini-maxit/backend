@@ -1,10 +1,7 @@
 package service_test
 
 import (
-	"archive/zip"
 	stderrors "errors"
-	"fmt"
-	"os"
 	"testing"
 	"time"
 
@@ -43,96 +40,6 @@ const (
 	testBucket                = "maxit"
 	testFilestorageServerType = "filestorage"
 )
-
-func addDescription(t *testing.T, zipWriter *zip.Writer) {
-	// Create description.pdf
-	descriptionFile, err := zipWriter.Create("folder/description.pdf")
-	require.NoError(t, err)
-	_, err = descriptionFile.Write([]byte("This is a test description."))
-	require.NoError(t, err)
-}
-
-func addInputOutputFiles(t *testing.T, zipWriter *zip.Writer, count int, inputDir, outputDir string) {
-	for i := 1; i <= count; i++ {
-		inputFile, err := zipWriter.Create(fmt.Sprintf("%s/%d.in", inputDir, i))
-		require.NoError(t, err)
-		_, err = fmt.Fprintf(inputFile, "Input data %d", i)
-		require.NoError(t, err)
-
-		outputFile, err := zipWriter.Create(fmt.Sprintf("%s/%d.out", outputDir, i))
-		require.NoError(t, err)
-		_, err = fmt.Fprintf(outputFile, "Output data %d", i)
-		require.NoError(t, err)
-	}
-}
-
-func createTestArchive(t *testing.T, caseType string) string {
-	tempFile, err := os.CreateTemp(t.TempDir(), "test-archive-*.zip")
-	require.NoError(t, err)
-	defer tempFile.Close()
-
-	zipWriter := zip.NewWriter(tempFile)
-	defer zipWriter.Close()
-
-	// Create input and output files based on caseType
-	switch caseType {
-	case "valid":
-		addDescription(t, zipWriter)
-		addInputOutputFiles(t, zipWriter, 4, "folder/input", "folder/output")
-	case "missing_files":
-		addDescription(t, zipWriter)
-		addInputOutputFiles(t, zipWriter, 2, "folder/input", "folder/output")
-		outputFile, err := zipWriter.Create("folder/output/3.out")
-		require.NoError(t, err)
-		_, err = outputFile.Write([]byte("Output data 3"))
-		require.NoError(t, err)
-	case "invalid_structure":
-		addDescription(t, zipWriter)
-		addInputOutputFiles(t, zipWriter, 4, "folder", "folder")
-	case "single_file":
-		// Create only one input and output file
-		_, err := zipWriter.Create(testInputFilename)
-		require.NoError(t, err)
-	case "nonexistent_file":
-		// Create an invalid archive
-		defer os.Remove(tempFile.Name())
-	case "invalid_archive":
-		defer os.Remove(tempFile.Name())
-		file, err := os.CreateTemp(t.TempDir(), "test-archive-*.txt")
-		require.NoError(t, err)
-		return file.Name()
-	case "no_output":
-		// Create only input files
-		addDescription(t, zipWriter)
-		addInputOutputFiles(t, zipWriter, 4, "folder/input", "folder/invalid")
-	case "no_input":
-		// Create only output files
-		addDescription(t, zipWriter)
-		addInputOutputFiles(t, zipWriter, 4, "folder/invalid", "folder/output")
-	case "input_dir":
-		// input dir contains another dir
-		addDescription(t, zipWriter)
-		_, err := zipWriter.Create("folder/input/another.in/input.in")
-		require.NoError(t, err)
-		addInputOutputFiles(t, zipWriter, 3, "folder/input", "folder/output")
-		outputFile, err := zipWriter.Create(fmt.Sprintf("folder/output/%d.out", 4))
-		require.NoError(t, err)
-		_, err = outputFile.Write([]byte("Output data"))
-		require.NoError(t, err)
-	case "output_dir":
-		// output dir contains another dir
-		addDescription(t, zipWriter)
-		_, err := zipWriter.Create("folder/output/another.out/output.out")
-		require.NoError(t, err)
-		addInputOutputFiles(t, zipWriter, 3, "folder/input", "folder/output")
-		inputFile, err := zipWriter.Create("folder/input/another.in")
-		require.NoError(t, err)
-		_, err = fmt.Fprintf(inputFile, "Input data %d", 4)
-		require.NoError(t, err)
-	}
-
-	return tempFile.Name()
-}
 
 func TestCreateTask(t *testing.T) {
 	db := &testutils.MockDatabase{}
@@ -483,92 +390,6 @@ func TestGetAllCreatedTasks(t *testing.T) {
 		assert.Empty(t, result.Items)
 		assert.Equal(t, 0, result.Pagination.TotalItems)
 	})
-}
-
-func TestParseTestCase(t *testing.T) {
-	ctrl := gomock.NewController(t)
-	defer ctrl.Finish()
-	ur := mock_repository.NewMockUserRepository(ctrl)
-	gr := mock_repository.NewMockGroupRepository(ctrl)
-	tr := mock_repository.NewMockTaskRepository(ctrl)
-	io := mock_repository.NewMockTestCaseRepository(ctrl)
-	fr := mock_repository.NewMockFile(ctrl)
-	ts := service.NewTaskService(nil, fr, tr, io, ur, gr, nil, nil, nil)
-	tests := []struct {
-		name          string
-		caseType      string
-		expected      int
-		isError       bool
-		expectedError error
-	}{{
-		name:     "Valid archive",
-		caseType: "valid",
-		expected: 4,
-	}, {
-		name:     "Missing files",
-		caseType: "missing_files",
-		expected: -1,
-		isError:  true,
-	}, {
-		name:     "Invalid structure",
-		caseType: "invalid_structure",
-		expected: -1,
-		isError:  true,
-	}, {
-		name:     "Single file",
-		caseType: "single_file",
-		expected: -1,
-		isError:  true,
-	}, {
-		name:          "Nonexistent file",
-		caseType:      "nonexistent_file",
-		expected:      -1,
-		isError:       true,
-		expectedError: errors.ErrFileOpen,
-	}, {
-		name:          "Invalid archive",
-		caseType:      "invalid_archive",
-		expected:      -1,
-		isError:       true,
-		expectedError: errors.ErrDecompressArchive,
-	}, {
-		name:          "No output dir",
-		caseType:      "no_output",
-		expected:      -1,
-		isError:       true,
-		expectedError: errors.ErrNoOutputDirectory,
-	}, {
-		name:          "No input dir",
-		caseType:      "no_input",
-		expected:      -1,
-		isError:       true,
-		expectedError: errors.ErrNoInputDirectory,
-	}, {
-		name:          "Input contains directories",
-		caseType:      "input_dir",
-		expected:      -1,
-		isError:       true,
-		expectedError: errors.ErrInputContainsDir,
-	},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			pathToArchive := createTestArchive(t, tt.caseType)
-
-			numFiles, err := ts.ParseTestCase(pathToArchive)
-			if tt.isError {
-				if tt.expectedError != nil {
-					require.ErrorIs(t, err, tt.expectedError)
-				} else {
-					require.Error(t, err)
-				}
-				assert.Equal(t, tt.expected, numFiles)
-			} else {
-				require.NoError(t, err)
-				assert.Equal(t, tt.expected, numFiles)
-			}
-		})
-	}
 }
 
 func TestGetLimits(t *testing.T) {

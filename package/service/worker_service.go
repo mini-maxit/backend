@@ -23,6 +23,8 @@ type workerService struct {
 	db                   database.Database
 }
 
+var workerStatusTimeout = 10 * time.Second
+
 func (ws *workerService) GetStatus(currentUser *schemas.User) (*schemas.WorkersStatus, error) {
 	if err := utils.ValidateRoleAccess(
 		currentUser.Role,
@@ -31,34 +33,34 @@ func (ws *workerService) GetStatus(currentUser *schemas.User) (*schemas.WorkersS
 		return nil, errors.ErrForbidden
 	}
 
-	err := ws.queueService.PublishWorkerStatus()
-	if err != nil {
+	requestedAt := time.Now()
+	if err := ws.queueService.PublishWorkerStatus(); err != nil {
 		return nil, err
 	}
-	// Set a timeout for waiting
-	timeout := time.After(10 * time.Second)
-	statusUpdated := make(chan bool, 1)
-	var result schemas.WorkersStatus
 
-	go func() {
-		ws.queueService.StatusMux().Lock()
-		defer ws.queueService.StatusMux().Unlock()
+	mux, cond := ws.queueService.StatusMux(), ws.queueService.StatusCond()
+	mux.Lock()
+	defer mux.Unlock()
 
-		// Wait for the condition to be signaled
-		ws.queueService.StatusCond().Wait()
+	// Wait for a status received after our request; checking StatusTime (not just
+	// catching a Broadcast) means a reply that lands before we wait is not lost.
+	timedOut := false
+	timer := time.AfterFunc(workerStatusTimeout, func() {
+		mux.Lock()
+		timedOut = true
+		mux.Unlock()
+		cond.Broadcast()
+	})
+	defer timer.Stop()
 
-		// When signaled, capture the result while holding the lock
-		result = ws.queueService.LastWorkerStatus()
-		statusUpdated <- true
-	}()
-
-	// Wait for either the status update or timeout
-	select {
-	case <-statusUpdated:
-		return &result, nil
-	case <-timeout:
-		return nil, errors.ErrTimeout
+	for !ws.queueService.LastWorkerStatus().StatusTime.After(requestedAt) {
+		if timedOut {
+			return nil, errors.ErrTimeout
+		}
+		cond.Wait()
 	}
+	result := ws.queueService.LastWorkerStatus()
+	return &result, nil
 }
 
 func NewWorkerService(queueService QueueService, submissionRepository repository.SubmissionRepository, db database.Database) WorkerService {

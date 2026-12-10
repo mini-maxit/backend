@@ -335,52 +335,6 @@ func (ss *submissionService) GetAllForUser(
 	return &paginatedResult, nil
 }
 
-func (ss *submissionService) GetAllForGroup(
-	db database.Database,
-	groupID int64,
-	user *schemas.User,
-	paginationParams schemas.PaginationParams,
-) ([]schemas.Submission, int64, error) {
-	var err error
-	var totalCount int64
-	submissionModels := []models.Submission{}
-
-	if paginationParams.Sort == "" {
-		paginationParams.Sort = defaultSortOrder
-	}
-
-	switch user.Role {
-	case types.UserRoleAdmin:
-		// Admin is allowed to view all submissions
-		submissionModels, totalCount, err = ss.submissionRepository.GetAllForGroup(db, groupID, paginationParams)
-	case types.UserRoleStudent:
-		// Student is only allowed to view their own submissions
-		return nil, 0, errors.ErrPermissionDenied
-	case types.UserRoleTeacher:
-		// Teacher is only allowed to view submissions for groups they have access to
-		if _, er := ss.groupRepository.Get(db, groupID); er != nil {
-			ss.logger.Errorf("Error getting group: %v", er.Error())
-			return nil, 0, er
-		}
-		if er := ss.accessControlService.CanUserAccess(db, types.ResourceTypeGroup, groupID, user, types.PermissionEdit); er != nil {
-			return nil, 0, errors.ErrPermissionDenied
-		}
-		submissionModels, totalCount, err = ss.submissionRepository.GetAllForGroup(db, groupID, paginationParams)
-	}
-
-	if err != nil {
-		ss.logger.Errorf("Error getting all submissions for group: %v", err.Error())
-		return nil, 0, err
-	}
-
-	result := make([]schemas.Submission, len(submissionModels))
-	for i, submissionModel := range submissionModels {
-		result[i] = *ss.modelToSchema(&submissionModel)
-	}
-
-	return result, totalCount, nil
-}
-
 func (ss *submissionService) GetAllForTask(
 	db database.Database,
 	taskID int64,

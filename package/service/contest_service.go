@@ -126,6 +126,9 @@ func (cs *contestService) Create(db database.Database, currentUser *schemas.User
 	}
 
 	if contest.EndAt.Set {
+		if contest.EndAt.Value != nil && contest.EndAt.Value.Before(contest.StartAt) {
+			return 0, errors.ErrEndBeforeStart
+		}
 		model.EndAt = contest.EndAt.Value
 	}
 
@@ -275,24 +278,6 @@ func (cs *contestService) Delete(db database.Database, currentUser *schemas.User
 	}
 
 	return cs.contestRepository.Delete(db, contestID)
-}
-
-func (cs *contestService) updateModel(model *models.Contest, editInfo *schemas.EditContest) {
-	if editInfo.Name != nil {
-		model.Name = *editInfo.Name
-	}
-	if editInfo.Description != nil {
-		model.Description = *editInfo.Description
-	}
-	if editInfo.StartAt.Set && editInfo.StartAt.Value != nil {
-		model.StartAt = *editInfo.StartAt.Value
-	}
-	if editInfo.EndAt.Set {
-		model.EndAt = editInfo.EndAt.Value
-	}
-	if editInfo.IsSubmissionOpen != nil {
-		model.IsSubmissionOpen = *editInfo.IsSubmissionOpen
-	}
 }
 
 func (cs *contestService) GetTasksForContest(db database.Database, currentUser *schemas.User, contestID int64, paginationParams schemas.PaginationParams, search string) (schemas.PaginatedResult[[]schemas.ContestTask], error) {
@@ -499,24 +484,20 @@ func (cs *contestService) UpdateTaskInContest(db database.Database, currentUser 
 	if !validLimit(request.TimeLimitMs) || !validLimit(request.MemoryLimitKB) {
 		return errors.ErrInvalidData
 	}
-	contest, err := cs.contestRepository.Get(db, contestID)
+	current, err := cs.contestRepository.GetContestTask(db, contestID, taskID)
 	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return errors.ErrNotFound
+		}
 		return err
 	}
 
-	isTask, err := cs.contestRepository.IsTaskInContest(db, contestID, taskID)
-	if err != nil {
-		return err
-	}
-	if !isTask {
-		return errors.ErrNotFound
-	}
-
-	startAt := time.Now()
+	// Omitted fields keep their stored values; an explicit null endAt means "no end".
+	startAt := current.StartAt
 	if request.StartAt.Set && request.StartAt.Value != nil {
 		startAt = *request.StartAt.Value
 	}
-	endAt := contest.EndAt
+	endAt := current.EndAt
 	if request.EndAt.Set {
 		endAt = request.EndAt.Value
 	}
