@@ -74,6 +74,9 @@ func (j *jwtService) parseToken(tokenString string) (*schemas.JWTClaims, error) 
 	})
 
 	if err != nil {
+		if errors.Is(err, jwt.ErrTokenExpired) {
+			return nil, errors.ErrTokenExpired
+		}
 		j.logger.Errorf("Error parsing token: %v", err)
 		return nil, errors.ErrInvalidToken
 	}
@@ -87,18 +90,20 @@ func (j *jwtService) parseToken(tokenString string) (*schemas.JWTClaims, error) 
 		return nil, errors.ErrInvalidToken
 	}
 
-	// Check expiration
-	if exp, ok := claims["exp"].(float64); ok {
-		if time.Now().Unix() > int64(exp) {
-			return nil, errors.ErrTokenExpired
-		}
+	// Parse has already rejected expired tokens; a signed token can still lack our claims.
+	userID, okID := claims["user_id"].(float64)
+	role, okRole := claims["role"].(string)
+	tokenID, okTokenID := claims["token_id"].(string)
+	tokenType, okType := claims["type"].(string)
+	if !okID || !okRole || !okTokenID || !okType {
+		return nil, errors.ErrInvalidToken
 	}
 
 	return &schemas.JWTClaims{
-		UserID:  int64(claims["user_id"].(float64)),
-		Role:    claims["role"].(string),
-		TokenID: claims["token_id"].(string),
-		Type:    claims["type"].(string),
+		UserID:  int64(userID),
+		Role:    role,
+		TokenID: tokenID,
+		Type:    tokenType,
 	}, nil
 }
 

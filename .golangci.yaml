@@ -401,7 +401,7 @@ linters:
       os-temp-dir: true
 
     testpackage:
-      skip-regexp: ((export|internal)_test\\.go|mockgen\\.go)
+      skip-regexp: ((export|internal)_test\.go|mockgen\.go)
 
 formatters:
   enable:

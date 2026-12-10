@@ -1005,21 +1005,6 @@ func (mr *MockTaskServiceMockRecorder) GetMyLiveTasks(db, currentUser, paginatio
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetMyLiveTasks", reflect.TypeOf((*MockTaskService)(nil).GetMyLiveTasks), db, currentUser, paginationParams)
 }
 
-// ParseTestCase mocks base method.
-func (m *MockTaskService) ParseTestCase(archivePath string) (int, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ParseTestCase", archivePath)
-	ret0, _ := ret[0].(int)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// ParseTestCase indicates an expected call of ParseTestCase.
-func (mr *MockTaskServiceMockRecorder) ParseTestCase(archivePath any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ParseTestCase", reflect.TypeOf((*MockTaskService)(nil).ParseTestCase), archivePath)
-}
-
 // ProcessAndUpload mocks base method.
 func (m *MockTaskService) ProcessAndUpload(db database.Database, currentUser *schemas.User, taskID int64, archivePath string) error {
 	m.ctrl.T.Helper()

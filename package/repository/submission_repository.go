@@ -22,8 +22,6 @@ type SubmissionRepository interface {
 	// GetTaskGroupsByUser aggregates a user's submissions per task, newest activity first. Optional contestID/taskID
 	// narrow the set; a non-nil teacherID restricts to tasks or contests that teacher created. Paginated by group.
 	GetTaskGroupsByUser(db database.Database, userID int64, contestID, taskID, teacherID *int64, limit, offset int) ([]SubmissionTaskGroup, int64, error)
-	// GetAllForGroup returns all submissions for a group. The submissions are paginated.
-	GetAllForGroup(db database.Database, groupID int64, pagination types.PaginationParams) ([]models.Submission, int64, error)
 	// GetAllForTask returns all submissions for a task. The submissions are paginated.
 	GetAllForTask(db database.Database, taskID int64, pagination types.PaginationParams) ([]models.Submission, int64, error)
 	// GetAllForTaskByUser returns all submissions for a task by a user. The submissions are paginated.
@@ -190,48 +188,6 @@ func (us *submissionRepository) GetAllByUser(
 		return nil, 0, err
 	}
 
-	return submissions, totalCount, nil
-}
-
-func (us *submissionRepository) GetAllForGroup(
-	db database.Database,
-	groupID int64,
-	pagination types.PaginationParams,
-) ([]models.Submission, int64, error) {
-	tx := db.GetInstance()
-	submissions := []models.Submission{}
-	var totalCount int64
-
-	// Get total count first
-	countQuery := tx.Model(&models.Submission{}).
-		Joins(fmt.Sprintf("JOIN %s ON users.id = submissions.user_id", database.ResolveTableName(tx, &models.User{}))).
-		Joins(fmt.Sprintf("JOIN %s ON user_group.user_id = users.id", database.ResolveTableName(tx, &models.UserGroup{}))).
-		Joins(fmt.Sprintf("JOIN %s ON groups.id = user_group.group_id", database.ResolveTableName(tx, &models.Group{}))).
-		Where("groups.id = ?", groupID)
-	err := countQuery.Count(&totalCount).Error
-	if err != nil {
-		return nil, 0, err
-	}
-
-	paginatedTx, err := utils.ApplyPaginationAndSort(tx, pagination)
-	if err != nil {
-		return nil, 0, err
-	}
-
-	err = paginatedTx.Model(&models.Submission{}).
-		Preload("Language").
-		Preload("Task").
-		Preload("User").
-		Preload("Result").
-		Joins(fmt.Sprintf("JOIN %s ON users.id = submissions.user_id", database.ResolveTableName(tx, &models.User{}))).
-		Joins(fmt.Sprintf("JOIN %s ON user_group.user_id = users.id", database.ResolveTableName(tx, &models.UserGroup{}))).
-		Joins(fmt.Sprintf("JOIN %s ON groups.id = user_group.group_id", database.ResolveTableName(tx, &models.Group{}))).
-		Where("groups.id = ?", groupID).
-		Find(&submissions).Error
-
-	if err != nil {
-		return nil, 0, err
-	}
 	return submissions, totalCount, nil
 }
 
