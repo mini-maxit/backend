@@ -3,6 +3,7 @@ package queue
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"runtime/debug"
 	"strconv"
 	"time"
@@ -25,6 +26,16 @@ const (
 const MessageTypeTask = "task"
 const MessageTypeHandshake = "handshake"
 const MessageTypeStatus = "status"
+
+const (
+	maxAttempts     = 3
+	pendingInterval = time.Minute
+)
+
+var retryDelay = 2 * time.Second
+
+// errInvalidMessage marks messages that can never succeed, so they are dropped without a retry.
+var errInvalidMessage = errors.New("invalid message")
 
 type Listener interface {
 	// Start starts the queue listener
@@ -81,10 +92,6 @@ func NewListener(
 func (ql *listener) Start() error {
 	ql.logger.Info("Starting queue listener...")
 
-	if err := ql.queueService.PublishHandshake(); err != nil {
-		ql.logger.Warnf("Failed to publish handshake after reconnect: %v", err)
-		return err
-	}
 	// Register callback to send handshake on reconnection
 	ql.queueClient.OnReconnect(func() {
 		ql.logger.Info("Queue reconnected, sending handshake...")
@@ -92,11 +99,35 @@ func (ql *listener) Start() error {
 			ql.logger.Warnf("Failed to publish handshake after reconnect: %v", err)
 		}
 	})
+	// The API works without the broker, so a failed handshake must not stop the app: it is sent again on reconnect.
+	if err := ql.queueService.PublishHandshake(); err != nil {
+		ql.logger.Warnf("Failed to publish handshake: %v", err)
+	}
 
 	// Start listening in background
 	go ql.run()
+	go ql.publishPending()
 
 	return nil
+}
+
+// publishPending regularly queues submissions that were accepted while the broker was unavailable.
+func (ql *listener) publishPending() {
+	ticker := time.NewTicker(pendingInterval)
+	defer ticker.Stop()
+
+	for {
+		if ql.queueClient.IsConnected() {
+			if err := ql.queueService.RetryPendingSubmissions(ql.database); err != nil {
+				ql.logger.Warnf("Failed to queue pending submissions: %v", err)
+			}
+		}
+		select {
+		case <-ql.shutdown:
+			return
+		case <-ticker.C:
+		}
+	}
 }
 
 func (ql *listener) Shutdown() error {
@@ -150,119 +181,135 @@ func (ql *listener) listen() error {
 	}
 }
 
-// TODO Implement better requeue mechanism, to try for a few times before dropping the message and marking as dropped.
+// processMessage handles one delivery and always settles it. A failure is retried a few times, because the database may
+// be briefly unavailable. A task that still fails is marked as failed, so the submission does not wait forever.
 func (ql *listener) processMessage(msg amqp.Delivery) {
-	ql.logger.Info("Processing message...")
-	defer func() {
-		if r := recover(); r != nil {
-			ql.logger.Errorf("Recovered from panic: %s\n%s", r, string(debug.Stack()))
-			if err := msg.Nack(false, false); err != nil {
-				ql.logger.Errorf("Failed to nack message after panic: %s", err)
-			}
-		}
-	}()
-
 	queueMessage := schemas.QueueResponseMessage{}
-	err := json.Unmarshal(msg.Body, &queueMessage)
-	if err != nil {
+	if err := json.Unmarshal(msg.Body, &queueMessage); err != nil {
 		ql.logger.Error("Failed to unmarshal message:", err)
 		_ = msg.Nack(false, false)
 		return
 	}
 	ql.logger.Infof("Received message: %s of type %s", queueMessage.MessageID, queueMessage.Type)
 
-	session := ql.database.NewSession()
-	err = session.BeginTransaction()
-	if err != nil {
-		ql.logger.Errorf("Failed to begin transaction: %s", err)
-		_ = msg.Nack(false, false)
-		return
+	for attempt := 1; attempt <= maxAttempts; attempt++ {
+		err := ql.handle(queueMessage)
+		if err == nil {
+			_ = msg.Ack(false)
+			ql.logger.Infof("Successfully processed message: %s", queueMessage.MessageID)
+			return
+		}
+		ql.logger.Errorf("Failed to process message %s (attempt %d of %d): %s", queueMessage.MessageID, attempt, maxAttempts, err)
+		if errors.Is(err, errInvalidMessage) {
+			_ = msg.Nack(false, false)
+			return
+		}
+		if !ql.waitRetry() {
+			_ = msg.Nack(false, true)
+			return
+		}
 	}
+
+	if queueMessage.Type == MessageTypeTask {
+		if err := ql.markFailed(queueMessage.MessageID, "The result could not be saved"); err != nil {
+			// The database is still unavailable: keep the result in the queue.
+			ql.logger.Errorf("Failed to mark submission %s as failed: %s", queueMessage.MessageID, err)
+			_ = msg.Nack(false, true)
+			return
+		}
+	}
+	_ = msg.Nack(false, false)
+}
+
+// waitRetry pauses before the next attempt. It returns false when the listener is shutting down.
+func (ql *listener) waitRetry() bool {
+	select {
+	case <-ql.shutdown:
+		return false
+	case <-time.After(retryDelay):
+		return true
+	}
+}
+
+// handle processes a message once. A panic is returned as an error.
+func (ql *listener) handle(queueMessage schemas.QueueResponseMessage) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("panic: %v\n%s", r, debug.Stack())
+		}
+	}()
 
 	switch queueMessage.Type {
 	case MessageTypeTask:
-		ql.handleTaskMessage(session, msg, queueMessage)
+		return ql.handleTaskMessage(queueMessage)
 	case MessageTypeHandshake:
-		ql.handleHandshakeMessage(session, msg, queueMessage)
+		return ql.handleHandshakeMessage(queueMessage)
 	case MessageTypeStatus:
-		ql.handleStatusMessage(session, msg, queueMessage)
+		return ql.handleStatusMessage(queueMessage)
 	default:
-		ql.logger.Errorf("Unknown message type: %s", queueMessage.Type)
-		session.Rollback()
-		_ = msg.Nack(false, false)
+		return fmt.Errorf("%w: unknown type %q", errInvalidMessage, queueMessage.Type)
 	}
 }
 
-func (ql *listener) handleTaskMessage(session database.Database, msg amqp.Delivery, queueMessage schemas.QueueResponseMessage) {
+func (ql *listener) markFailed(messageID, reason string) error {
+	submissionID, err := strconv.ParseInt(messageID, 10, 64)
+	if err != nil {
+		return fmt.Errorf("%w: submission ID: %w", errInvalidMessage, err)
+	}
+	return ql.database.Transaction(func(session database.Database) error {
+		return ql.submissionService.MarkFailed(session, submissionID, reason)
+	})
+}
+
+func (ql *listener) handleTaskMessage(queueMessage schemas.QueueResponseMessage) error {
+	if !queueMessage.Ok {
+		return ql.markFailed(queueMessage.MessageID, "Worker error: "+workerError(queueMessage))
+	}
+
 	submissionID, err := strconv.ParseInt(queueMessage.MessageID, 10, 64)
 	if err != nil {
-		ql.logger.Errorf("Failed to parse submission ID: %s", err)
-		session.Rollback()
-		_ = msg.Nack(false, false)
-		return
+		return fmt.Errorf("%w: submission ID: %w", errInvalidMessage, err)
 	}
-	ql.logger.Infof("Received task message for submission %d", submissionID)
-
-	_, err = ql.submissionService.CreateSubmissionResult(session, submissionID, queueMessage)
-	if err != nil {
-		ql.logger.Errorf("Failed to create submission result: %s", err)
-		session.Rollback()
-		_ = msg.Nack(false, false)
-		return
-	}
-
-	ql.logger.Infof("Submission %d result created", submissionID)
-	session.Commit()
-	_ = msg.Ack(false)
-	ql.logger.Infof("Successfully processed message: %s", queueMessage.MessageID)
+	return ql.database.Transaction(func(session database.Database) error {
+		_, err := ql.submissionService.CreateSubmissionResult(session, submissionID, queueMessage)
+		return err
+	})
 }
 
-func (ql *listener) handleHandshakeMessage(session database.Database, msg amqp.Delivery, queueMessage schemas.QueueResponseMessage) {
-	ql.logger.Info("Handshake message received")
+func (ql *listener) handleHandshakeMessage(queueMessage schemas.QueueResponseMessage) error {
+	// Without this check an error reply would look like a worker that supports no languages.
+	if !queueMessage.Ok {
+		return fmt.Errorf("%w: worker error: %s", errInvalidMessage, workerError(queueMessage))
+	}
 
 	handshakeResponse := schemas.HandShakeResponsePayload{}
-	err := json.Unmarshal(queueMessage.Payload, &handshakeResponse)
-	if err != nil {
-		ql.logger.Errorf("Failed to unmarshal handshake response: %s", err)
-		session.Rollback()
-		_ = msg.Nack(false, false)
-		return
+	if err := json.Unmarshal(queueMessage.Payload, &handshakeResponse); err != nil {
+		return fmt.Errorf("%w: handshake payload: %w", errInvalidMessage, err)
 	}
-
-	err = ql.languageService.Init(session, handshakeResponse)
-	if err != nil {
-		ql.logger.Errorf("Failed to initialize languages: %s", err)
-		session.Rollback()
-		_ = msg.Nack(false, false)
-		return
-	}
-
-	session.Commit()
-	_ = msg.Ack(false)
-	ql.logger.Info("Languages initialized")
+	return ql.database.Transaction(func(session database.Database) error {
+		return ql.languageService.Init(session, handshakeResponse)
+	})
 }
 
-func (ql *listener) handleStatusMessage(session database.Database, msg amqp.Delivery, queueMessage schemas.QueueResponseMessage) {
-	ql.logger.Info("Status message received")
+func (ql *listener) handleStatusMessage(queueMessage schemas.QueueResponseMessage) error {
+	if !queueMessage.Ok {
+		return fmt.Errorf("%w: worker error: %s", errInvalidMessage, workerError(queueMessage))
+	}
 
 	statusResponse := schemas.StatusResponsePayload{}
-	err := json.Unmarshal(queueMessage.Payload, &statusResponse)
-	if err != nil {
-		ql.logger.Errorf("Failed to unmarshal status response: %s", err)
-		session.Rollback()
-		_ = msg.Nack(false, false)
-		return
+	if err := json.Unmarshal(queueMessage.Payload, &statusResponse); err != nil {
+		return fmt.Errorf("%w: status payload: %w", errInvalidMessage, err)
 	}
+	return ql.queueService.UpdateWorkerStatus(statusResponse)
+}
 
-	err = ql.queueService.UpdateWorkerStatus(statusResponse)
-	if err != nil {
-		ql.logger.Errorf("Failed to update worker status: %s", err)
-		session.Rollback()
-		_ = msg.Nack(false, false)
-		return
+// workerError returns the reason from a worker reply with ok=false.
+func workerError(queueMessage schemas.QueueResponseMessage) string {
+	var payload struct {
+		Error string `json:"error"`
 	}
-
-	session.Commit()
-	_ = msg.Ack(false)
-	ql.logger.Info("Worker status updated")
+	if err := json.Unmarshal(queueMessage.Payload, &payload); err != nil || payload.Error == "" {
+		return "unknown"
+	}
+	return payload.Error
 }

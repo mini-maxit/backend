@@ -10,6 +10,7 @@ import (
 	"github.com/mini-maxit/backend/package/domain/types"
 	"github.com/mini-maxit/backend/package/utils"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type SubmissionRepository interface {
@@ -36,13 +37,14 @@ type SubmissionRepository interface {
 	// The submissions are paginated.
 	GetAllForTeacher(db database.Database, currentUserID int64, pagination types.PaginationParams) ([]models.Submission, int64, error)
 	// GetLatestSubmissionForTaskByUser returns the latest submission for a task by a user.
+	// It locks the user until the transaction ends, so two submits at once cannot get the same order.
 	GetLatestForTaskByUser(db database.Database, taskID, userID int64) (*models.Submission, error)
 	// Get returns a submission by its ID.
 	Get(db database.Database, submissionID int64) (*models.Submission, error)
-	// GetBestScoreForTaskByUser returns the best score (percentage of passed tests) for a task by a user.
-	GetBestScoreForTaskByUser(db database.Database, taskID, userID int64) (float64, error)
-	// GetAttemptCountForTaskByUser returns the number of submission attempts for a task by a user.
-	GetAttemptCountForTaskByUser(db database.Database, taskID, userID int64) (int, error)
+	// GetBestScoreForTaskByUser returns the best score (percentage of passed tests) for a task by a user in a contest.
+	GetBestScoreForTaskByUser(db database.Database, contestID, taskID, userID int64) (float64, error)
+	// GetAttemptCountForTaskByUser returns the number of submission attempts for a task by a user in a contest.
+	GetAttemptCountForTaskByUser(db database.Database, contestID, taskID, userID int64) (int, error)
 	// MarkEvaluated marks a submission as evaluated.
 	MarkEvaluated(db database.Database, submissionID int64) error
 	// MarkFailed marks a submission as failed.
@@ -85,7 +87,7 @@ func (us *submissionRepository) GetAll(db database.Database, pagination types.Pa
 		Preload("Task").
 		Preload("User").
 		Preload("Result").
-		Preload("Result.TestResults").
+		Preload("Result.TestResults", byTestCaseOrder).
 		Find(&submissions).Error
 	if err != nil {
 		return nil, 0, err
@@ -146,7 +148,7 @@ func (us *submissionRepository) Get(db database.Database, submissionID int64) (*
 		Preload("Result").
 		Preload("File").
 		Preload("Contest").
-		Preload("Result.TestResults").
+		Preload("Result.TestResults", byTestCaseOrder).
 		Preload("Result.TestResults.StdoutFile").
 		Preload("Result.TestResults.StderrFile").
 		Preload("Result.TestResults.DiffFile").
@@ -182,7 +184,7 @@ func (us *submissionRepository) GetAllByUser(
 		Preload("Task").
 		Preload("User").
 		Preload("Result").
-		Preload("Result.TestResults").
+		Preload("Result.TestResults", byTestCaseOrder).
 		Where("user_id = ?", userID).Find(&submissions).Error
 	if err != nil {
 		return nil, 0, err
@@ -293,7 +295,10 @@ func (us *submissionRepository) Create(db database.Database, submission *models.
 
 func (us *submissionRepository) MarkProcessing(db database.Database, submissionID int64) error {
 	tx := db.GetInstance()
-	err := tx.Model(&models.Submission{}).Where("id = ?", submissionID).Updates(&models.Submission{Status: types.SubmissionStatusSentForEvaluation}).Error
+	err := tx.Model(&models.Submission{}).
+		// A fast worker may have answered already, so never move an evaluated submission back.
+		Where("id = ? AND status = ?", submissionID, types.SubmissionStatusReceived).
+		Updates(&models.Submission{Status: types.SubmissionStatusSentForEvaluation}).Error
 	return err
 }
 
@@ -305,7 +310,14 @@ func (us *submissionRepository) MarkEvaluated(db database.Database, submissionID
 
 func (us *submissionRepository) MarkFailed(db database.Database, submissionID int64, errorMsg string) error {
 	tx := db.GetInstance()
-	err := tx.Model(&models.Submission{}).Where("id = ?", submissionID).Updates(&models.Submission{
+	err := tx.Model(&models.SubmissionResult{}).Where("submission_id = ?", submissionID).Updates(&models.SubmissionResult{
+		Code:    types.SubmissionResultCodeInternlError,
+		Message: errorMsg,
+	}).Error
+	if err != nil {
+		return err
+	}
+	err = tx.Model(&models.Submission{}).Where("id = ?", submissionID).Updates(&models.Submission{
 		Status:        types.SubmissionStatusEvaluated,
 		StatusMessage: errorMsg,
 		CheckedAt:     time.Now(),
@@ -332,8 +344,8 @@ func (us *submissionRepository) GetPendingSubmissions(db database.Database, limi
 		Preload("Task").
 		Preload("User").
 		Preload("Result").
-		Preload("Result.TestResults").
-		Preload("Result.TestResults.TestCase").
+		Preload("Result.TestResults", byTestCaseOrder).
+		Preload("Result.TestResults.TestCase", withDeleted).
 		Preload("Result.TestResults.TestCase.InputFile").
 		Preload("Result.TestResults.TestCase.OutputFile").
 		Preload("Result.TestResults.StdoutFile").
@@ -390,9 +402,13 @@ func (sr *submissionRepository) GetLatestForTaskByUser(
 ) (*models.Submission, error) {
 	tx := db.GetInstance()
 	submission := models.Submission{}
-	err := tx.Model(&models.Submission{}).
+	err := tx.Clauses(clause.Locking{Strength: "NO KEY UPDATE"}).Select("id").First(&models.User{}, userID).Error
+	if err != nil {
+		return nil, err
+	}
+	err = tx.Model(&models.Submission{}).
 		Where("task_id = ? AND user_id = ?", taskID, userID).
-		Order("submitted_at DESC").
+		Order(`"order" DESC`).
 		First(&submission).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -403,7 +419,7 @@ func (sr *submissionRepository) GetLatestForTaskByUser(
 	return &submission, nil
 }
 
-func (sr *submissionRepository) GetBestScoreForTaskByUser(db database.Database, taskID, userID int64) (float64, error) {
+func (sr *submissionRepository) GetBestScoreForTaskByUser(db database.Database, contestID, taskID, userID int64) (float64, error) {
 	tx := db.GetInstance()
 	var bestScore *float64
 
@@ -422,7 +438,8 @@ func (sr *submissionRepository) GetBestScoreForTaskByUser(db database.Database, 
 			WHERE passed = true
 			GROUP BY submission_result_id
 		) as passed_tests ON submission_results.id = passed_tests.submission_result_id`, database.ResolveTableName(tx, &models.TestResult{}))).
-		Where("submissions.task_id = ? AND submissions.user_id = ? AND submissions.status = ?", taskID, userID, types.SubmissionStatusEvaluated).
+		Where("submissions.contest_id = ? AND submissions.task_id = ? AND submissions.user_id = ? AND submissions.status = ?",
+			contestID, taskID, userID, types.SubmissionStatusEvaluated).
 		Scan(&bestScore).Error
 
 	if err != nil {
@@ -436,12 +453,12 @@ func (sr *submissionRepository) GetBestScoreForTaskByUser(db database.Database, 
 	return *bestScore, nil
 }
 
-func (sr *submissionRepository) GetAttemptCountForTaskByUser(db database.Database, taskID, userID int64) (int, error) {
+func (sr *submissionRepository) GetAttemptCountForTaskByUser(db database.Database, contestID, taskID, userID int64) (int, error) {
 	tx := db.GetInstance()
 	var count int64
 
 	err := tx.Model(&models.Submission{}).
-		Where("task_id = ? AND user_id = ?", taskID, userID).
+		Where("contest_id = ? AND task_id = ? AND user_id = ?", contestID, taskID, userID).
 		Count(&count).Error
 
 	if err != nil {
@@ -497,7 +514,7 @@ func (us *submissionRepository) GetAllForContest(
 		Preload("Task").
 		Preload("User").
 		Preload("Result").
-		Preload("Result.TestResults").
+		Preload("Result.TestResults", byTestCaseOrder).
 		Scopes(filter).
 		Find(&submissions).Error
 
@@ -553,7 +570,7 @@ func (us *submissionRepository) GetAllByUserFiltered(
 		Preload("Task").
 		Preload("User").
 		Preload("Result").
-		Preload("Result.TestResults").
+		Preload("Result.TestResults", byTestCaseOrder).
 		Scopes(scope).
 		Find(&submissions).Error
 	if err != nil {
@@ -723,8 +740,8 @@ func (us *submissionRepository) GetUserStatsForContest(db database.Database, con
 	}
 
 	// Second query: per-user per-task performance rows
-	// Placeholders: best score contest_id, solved flag contest_id, attempts contest_id
-	performanceArgs := []interface{}{contestID, contestID, contestID}
+	// Placeholders: best score contest_id, solved flag contest_id, attempts contest_id, participant contest_id
+	performanceArgs := []interface{}{contestID, contestID, contestID, contestID}
 	// Same user filter applied if provided
 	if userID != nil {
 		performanceArgs = append(performanceArgs, *userID)
@@ -783,9 +800,6 @@ func (us *submissionRepository) GetUserStatsForContest(db database.Database, con
 		WHERE cp.contest_id = ?` + userFilter + `
 		ORDER BY u.id, ct.position, t.id
 	`
-
-	// Append contestID again for the WHERE cp.contest_id = ? part
-	performanceArgs = append(performanceArgs, contestID)
 
 	var performanceRows []models.UserTaskPerformanceRow
 	if err := tx.Raw(performanceQuery, performanceArgs...).Scan(&performanceRows).Error; err != nil {

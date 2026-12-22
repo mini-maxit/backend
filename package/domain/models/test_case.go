@@ -1,5 +1,7 @@
 package models
 
+import "gorm.io/gorm"
+
 // TestCase is a struct that contains the input and output of the test case for task.
 type TestCase struct {
 	ID            int64 `gorm:"primaryKey"`
@@ -12,4 +14,6 @@ type TestCase struct {
 	Task          Task  `gorm:"foreignKey:TaskID; references:ID"`
 	InputFile     File  `gorm:"foreignKey:InputFileID; references:ID"`
 	OutputFile    File  `gorm:"foreignKey:OutputFileID; references:ID"`
+	// Set when a newer archive replaces the test case; old submissions still reference it.
+	DeletedAt gorm.DeletedAt `gorm:"index;default:null"`
 }

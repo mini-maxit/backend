@@ -515,8 +515,8 @@ func TestGetMyLiveTasks(t *testing.T) {
 
 		tr.EXPECT().GetLiveAssignedTasksGroupedByContest(db, studentUser.ID, paginationParams.Limit, paginationParams.Offset).Return(contestTasksMap, nil).Times(1)
 		cr.EXPECT().Get(db, contestID).Return(contest, nil).Times(1)
-		sr.EXPECT().GetAttemptCountForTaskByUser(db, taskID, studentUser.ID).Return(2, nil).Times(1)
-		sr.EXPECT().GetBestScoreForTaskByUser(db, taskID, studentUser.ID).Return(float64(80.0), nil).Times(1)
+		sr.EXPECT().GetAttemptCountForTaskByUser(db, contestID, taskID, studentUser.ID).Return(2, nil).Times(1)
+		sr.EXPECT().GetBestScoreForTaskByUser(db, contestID, taskID, studentUser.ID).Return(float64(80.0), nil).Times(1)
 
 		result, err := ts.GetMyLiveTasks(db, studentUser, paginationParams)
 		require.NoError(t, err)
@@ -545,7 +545,7 @@ func TestGetMyLiveTasks(t *testing.T) {
 
 		tr.EXPECT().GetLiveAssignedTasksGroupedByContest(db, studentUser.ID, paginationParams.Limit, paginationParams.Offset).Return(contestTasksMap, nil).Times(1)
 		cr.EXPECT().Get(db, contestID).Return(contest, nil).Times(1)
-		sr.EXPECT().GetAttemptCountForTaskByUser(db, taskID, studentUser.ID).Return(0, nil).Times(1)
+		sr.EXPECT().GetAttemptCountForTaskByUser(db, contestID, taskID, studentUser.ID).Return(0, nil).Times(1)
 		// GetBestScoreForTaskByUser should NOT be called when attemptCount is 0
 
 		result, err := ts.GetMyLiveTasks(db, studentUser, paginationParams)
@@ -598,7 +598,7 @@ func TestGetMyLiveTasks(t *testing.T) {
 
 		tr.EXPECT().GetLiveAssignedTasksGroupedByContest(db, studentUser.ID, paginationParams.Limit, paginationParams.Offset).Return(contestTasksMap, nil).Times(1)
 		cr.EXPECT().Get(db, contestID).Return(contest, nil).Times(1)
-		sr.EXPECT().GetAttemptCountForTaskByUser(db, taskID, studentUser.ID).Return(0, gorm.ErrInvalidDB).Times(1)
+		sr.EXPECT().GetAttemptCountForTaskByUser(db, contestID, taskID, studentUser.ID).Return(0, gorm.ErrInvalidDB).Times(1)
 
 		result, err := ts.GetMyLiveTasks(db, studentUser, paginationParams)
 		require.NoError(t, err)
@@ -623,8 +623,8 @@ func TestGetMyLiveTasks(t *testing.T) {
 
 		tr.EXPECT().GetLiveAssignedTasksGroupedByContest(db, studentUser.ID, paginationParams.Limit, paginationParams.Offset).Return(contestTasksMap, nil).Times(1)
 		cr.EXPECT().Get(db, contestID).Return(contest, nil).Times(1)
-		sr.EXPECT().GetAttemptCountForTaskByUser(db, taskID, studentUser.ID).Return(2, nil).Times(1)
-		sr.EXPECT().GetBestScoreForTaskByUser(db, taskID, studentUser.ID).Return(float64(0), gorm.ErrInvalidDB).Times(1)
+		sr.EXPECT().GetAttemptCountForTaskByUser(db, contestID, taskID, studentUser.ID).Return(2, nil).Times(1)
+		sr.EXPECT().GetBestScoreForTaskByUser(db, contestID, taskID, studentUser.ID).Return(float64(0), gorm.ErrInvalidDB).Times(1)
 
 		result, err := ts.GetMyLiveTasks(db, studentUser, paginationParams)
 		require.NoError(t, err)
@@ -680,6 +680,8 @@ func TestProcessAndUpload(t *testing.T) {
 		fsMock.EXPECT().UploadTask(taskID, archivePath).Return(uploadedFiles, nil).Times(1)
 		fr.EXPECT().Create(db, gomock.Any()).Return(nil).Times(3) // description, input, output files
 		tr.EXPECT().Edit(db, taskID, gomock.Any()).Return(nil).Times(1)
+		io.EXPECT().GetByTask(db, taskID).Return(nil, nil).Times(1)
+		io.EXPECT().DeleteAll(db, taskID).Return(nil).Times(1)
 		io.EXPECT().Create(db, gomock.Any()).Return(nil).Times(1)
 
 		err := ts.ProcessAndUpload(db, teacherUser, taskID, archivePath)
@@ -785,6 +787,8 @@ func TestProcessAndUpload(t *testing.T) {
 		fsMock.EXPECT().UploadTask(taskID, archivePath).Return(uploadedFiles, nil).Times(1)
 		fr.EXPECT().Create(db, gomock.Any()).Return(nil).Times(1) // description file
 		tr.EXPECT().Edit(db, taskID, gomock.Any()).Return(nil).Times(1)
+		io.EXPECT().GetByTask(db, taskID).Return(nil, nil).Times(1)
+		io.EXPECT().DeleteAll(db, taskID).Return(nil).Times(1)
 		fr.EXPECT().Create(db, gomock.Any()).Return(gorm.ErrInvalidDB).Times(1) // input file
 
 		err := ts.ProcessAndUpload(db, teacherUser, taskID, archivePath)
@@ -812,6 +816,8 @@ func TestProcessAndUpload(t *testing.T) {
 		fsMock.EXPECT().UploadTask(taskID, archivePath).Return(uploadedFiles, nil).Times(1)
 		fr.EXPECT().Create(db, gomock.Any()).Return(nil).Times(2) // description file + input file
 		tr.EXPECT().Edit(db, taskID, gomock.Any()).Return(nil).Times(1)
+		io.EXPECT().GetByTask(db, taskID).Return(nil, nil).Times(1)
+		io.EXPECT().DeleteAll(db, taskID).Return(nil).Times(1)
 		fr.EXPECT().Create(db, gomock.Any()).Return(gorm.ErrInvalidDB).Times(1) // output file
 
 		err := ts.ProcessAndUpload(db, teacherUser, taskID, archivePath)
@@ -839,6 +845,8 @@ func TestProcessAndUpload(t *testing.T) {
 		fsMock.EXPECT().UploadTask(taskID, archivePath).Return(uploadedFiles, nil).Times(1)
 		fr.EXPECT().Create(db, gomock.Any()).Return(nil).Times(3) // description + input + output files
 		tr.EXPECT().Edit(db, taskID, gomock.Any()).Return(nil).Times(1)
+		io.EXPECT().GetByTask(db, taskID).Return(nil, nil).Times(1)
+		io.EXPECT().DeleteAll(db, taskID).Return(nil).Times(1)
 		io.EXPECT().Create(db, gomock.Any()).Return(gorm.ErrInvalidDB).Times(1)
 
 		err := ts.ProcessAndUpload(db, teacherUser, taskID, archivePath)
@@ -870,10 +878,41 @@ func TestProcessAndUpload(t *testing.T) {
 		fsMock.EXPECT().UploadTask(taskID, archivePath).Return(uploadedFiles, nil).Times(1)
 		fr.EXPECT().Create(db, gomock.Any()).Return(nil).Times(7) // 1 description + 3 input + 3 output
 		tr.EXPECT().Edit(db, taskID, gomock.Any()).Return(nil).Times(1)
+		io.EXPECT().GetByTask(db, taskID).Return(nil, nil).Times(1)
+		io.EXPECT().DeleteAll(db, taskID).Return(nil).Times(1)
 		io.EXPECT().Create(db, gomock.Any()).Return(nil).Times(3) // 3 test cases
 
 		err := ts.ProcessAndUpload(db, teacherUser, taskID, archivePath)
 		require.NoError(t, err)
+	})
+
+	t.Run("New archive replaces test cases and keeps their limits", func(t *testing.T) {
+		file := filestorage.UploadedFile{Filename: testInputFilename, Path: testInputFilePath}
+		uploadedFiles := &filestorage.UploadedTaskFiles{
+			InputFiles:  []filestorage.UploadedFile{file, file},
+			OutputFiles: []filestorage.UploadedFile{file, file},
+		}
+		tr.EXPECT().Get(db, taskID).Return(task, nil)
+		acs.EXPECT().CanUserAccess(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
+		fsMock.EXPECT().ValidateArchiveStructure(archivePath).Return(nil)
+		fsMock.EXPECT().UploadTask(taskID, archivePath).Return(uploadedFiles, nil)
+		fr.EXPECT().Create(db, gomock.Any()).Return(nil).Times(5)
+		tr.EXPECT().Edit(db, taskID, gomock.Any()).Return(nil)
+
+		var created []models.TestCase
+		gomock.InOrder(
+			io.EXPECT().GetByTask(db, taskID).Return([]models.TestCase{{Order: 1, TimeLimitMs: 5000, MemoryLimitKB: 64000}}, nil),
+			io.EXPECT().DeleteAll(db, taskID).Return(nil),
+			io.EXPECT().Create(db, gomock.Any()).DoAndReturn(func(_ any, testCase *models.TestCase) error {
+				created = append(created, *testCase)
+				return nil
+			}).Times(2),
+		)
+
+		require.NoError(t, ts.ProcessAndUpload(db, teacherUser, taskID, archivePath))
+		assert.Equal(t, int64(5000), created[0].TimeLimitMs)
+		assert.Equal(t, int64(64000), created[0].MemoryLimitKB)
+		assert.Equal(t, int64(1000), created[1].TimeLimitMs)
 	})
 }
 
