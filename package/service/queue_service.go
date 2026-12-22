@@ -18,6 +18,7 @@ import (
 	"github.com/mini-maxit/backend/package/repository"
 	"github.com/mini-maxit/backend/package/utils"
 	"go.uber.org/zap"
+	"gorm.io/gorm"
 )
 
 const (
@@ -151,7 +152,8 @@ func (qs *queueService) PublishSubmission(db database.Database, submissionID int
 	var contestTask *models.ContestTask
 	if submission.ContestID != nil {
 		contestTask, err = qs.contestRepository.GetContestTask(db, *submission.ContestID, submission.TaskID)
-		if err != nil {
+		// a task removed from the contest since the submit is graded with its own limits
+		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 			qs.logger.Errorf("Error getting contest task: %v", err)
 			return err
 		}

@@ -17,6 +17,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
+	"gorm.io/gorm"
 )
 
 type queueFixture struct {
@@ -25,6 +26,7 @@ type queueFixture struct {
 	sr  *mock_repository.MockSubmissionRepository
 	srr *mock_repository.MockSubmissionResultRepository
 	qmr *mock_repository.MockQueueMessageRepository
+	cr  *mock_repository.MockContestRepository
 }
 
 func newQueueFixture(t *testing.T, connected bool) *queueFixture {
@@ -34,8 +36,9 @@ func newQueueFixture(t *testing.T, connected bool) *queueFixture {
 		sr:  mock_repository.NewMockSubmissionRepository(ctrl),
 		srr: mock_repository.NewMockSubmissionResultRepository(ctrl),
 		qmr: mock_repository.NewMockQueueMessageRepository(ctrl),
+		cr:  mock_repository.NewMockContestRepository(ctrl),
 	}
-	f.qs = service.NewQueueService(mock_repository.NewMockTaskRepository(ctrl), mock_repository.NewMockContestRepository(ctrl),
+	f.qs = service.NewQueueService(mock_repository.NewMockTaskRepository(ctrl), f.cr,
 		f.sr, f.srr, f.qmr, f.pub, "q", "rq")
 	return f
 }
@@ -136,6 +139,22 @@ func TestQueueService_RetryPendingSubmissions(t *testing.T) {
 		assert.Equal(t, "3", msg.MessageID)
 		assert.Equal(t, schemas.MessageTypeTask, msg.Type)
 	})
+}
+
+func TestQueueService_PublishSubmission_TaskRemovedFromContest(t *testing.T) {
+	db := &testutils.MockDatabase{}
+	contestID := int64(7)
+	f := newQueueFixture(t, true)
+	f.sr.EXPECT().Get(db, int64(1)).Return(&models.Submission{ID: 1, TaskID: 2, ContestID: &contestID}, nil)
+	f.srr.EXPECT().Get(db, int64(1)).Return(&models.SubmissionResult{
+		ID:          1,
+		TestResults: []models.TestResult{{TestCase: models.TestCase{Order: 1, TimeLimitMs: 1000, MemoryLimitKB: 20000}}},
+	}, nil)
+	f.cr.EXPECT().GetContestTask(db, contestID, int64(2)).Return(nil, gorm.ErrRecordNotFound)
+	f.sr.EXPECT().MarkProcessing(db, int64(1)).Return(nil)
+
+	require.NoError(t, f.qs.PublishSubmission(db, 1, 1))
+	assert.Contains(t, string(f.pub.body), `"time_limit_ms":1000`)
 }
 
 func TestWorkerService_RoleChecks(t *testing.T) {
