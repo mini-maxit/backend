@@ -316,6 +316,13 @@ func UserToSchema(user *models.User) *schemas.User {
 	}
 }
 
+// UserToSchemaWithoutRole is for responses that non-admins can read.
+func UserToSchemaWithoutRole(user *models.User) *schemas.User {
+	result := UserToSchema(user)
+	result.Role = ""
+	return result
+}
+
 func (us *userService) updateModel(currentModel *models.User, updateInfo *schemas.UserEdit) {
 	if updateInfo.Email != nil {
 		currentModel.Email = *updateInfo.Email

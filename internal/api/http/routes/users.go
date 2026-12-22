@@ -77,6 +77,12 @@ func (u *UserRouteImpl) GetAllUsers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if httputils.GetCurrentUser(r).Role != types.UserRoleAdmin {
+		for i := range result.Items {
+			result.Items[i].Role = ""
+		}
+	}
+
 	httputils.ReturnSuccess(w, http.StatusOK, result)
 }
 
@@ -125,6 +131,10 @@ func (u *UserRouteImpl) GetUserByID(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		httputils.HandleServiceError(w, err, db, u.logger)
 		return
+	}
+
+	if currentUser.ID != userID && currentUser.Role != types.UserRoleAdmin {
+		user.Role = ""
 	}
 
 	httputils.ReturnSuccess(w, http.StatusOK, user)

@@ -1191,14 +1191,7 @@ func (cs *contestService) GetContestParticipants(db database.Database, currentUs
 		}
 
 		result[i] = schemas.ContestParticipantAccess{
-			User: schemas.User{
-				ID:        user.ID,
-				Name:      user.Name,
-				Surname:   user.Surname,
-				Email:     user.Email,
-				Role:      user.Role,
-				CreatedAt: user.CreatedAt,
-			},
+			User:   *UserToSchemaWithoutRole(&user),
 			Direct: source.Direct,
 			Groups: groups,
 		}
@@ -1227,14 +1220,7 @@ func (cs *contestService) GetAssignableParticipants(db database.Database, curren
 	// Convert to schemas
 	result := make([]schemas.User, len(assignableUsers))
 	for i, user := range assignableUsers {
-		result[i] = schemas.User{
-			ID:        user.ID,
-			Name:      user.Name,
-			Surname:   user.Surname,
-			Email:     user.Email,
-			Role:      user.Role,
-			CreatedAt: user.CreatedAt,
-		}
+		result[i] = *UserToSchemaWithoutRole(&user)
 	}
 
 	return schemas.NewPaginatedResult(result, paginationParams.Offset, paginationParams.Limit, totalCount), nil
@@ -1395,7 +1381,7 @@ func (cs *contestService) GetRegistrationRequests(db database.Database, currentU
 	for i := range requests {
 		result[i] = schemas.RegistrationRequest{
 			ContestID: requests[i].ContestID,
-			User:      *UserToSchema(&requests[i].User),
+			User:      *UserToSchemaWithoutRole(&requests[i].User),
 			CreatedAt: requests[i].CreatedAt,
 		}
 	}

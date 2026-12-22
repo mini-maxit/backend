@@ -12,7 +12,7 @@ type User struct {
 	Name      string         `json:"name"`
 	Surname   string         `json:"surname"`
 	Email     string         `json:"email"`
-	Role      types.UserRole `json:"role"`
+	Role      types.UserRole `json:"role,omitempty"` // only sent to admins and to the user themself
 	CreatedAt time.Time      `json:"createdAt"`
 }
 

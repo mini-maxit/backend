@@ -855,7 +855,7 @@ func (ss *submissionService) modelToSchema(submission *models.Submission) *schem
 		CheckedAt:   submission.CheckedAt,
 		Language:    *LanguageToSchema(&submission.Language),
 		Task:        *TaskToSchema(&submission.Task),
-		User:        *UserToSchema(&submission.User),
+		User:        *UserToSchemaWithoutRole(&submission.User),
 		Result:      ss.resultModelToSchema(submission.Result),
 		FileURL:     fileURL,
 		Contest:     contest}
