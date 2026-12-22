@@ -16,9 +16,11 @@ import (
 	"github.com/mini-maxit/backend/internal/api/http/routes"
 	"github.com/mini-maxit/backend/internal/testutils"
 	"github.com/mini-maxit/backend/package/domain/schemas"
+	"github.com/mini-maxit/backend/package/domain/types"
 	"github.com/mini-maxit/backend/package/errors"
 	mock_service "github.com/mini-maxit/backend/package/service/mocks"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 	"gorm.io/gorm"
 )
@@ -765,5 +767,92 @@ func TestPutLimits(t *testing.T) {
 
 		assert.True(t, response.Ok)
 		assert.Equal(t, "Task limits updated successfully", response.Data.Message)
+	})
+}
+
+func taskMgmtSetup(t *testing.T) (http.Handler, *mock_service.MockTaskService) {
+	ctrl := gomock.NewController(t)
+	ts := mock_service.NewMockTaskService(ctrl)
+	route := routes.NewTasksManagementRoute(ts)
+	return newRouteHarness(func(r *mux.Router) { routes.RegisterTasksManagementRoutes(r, route) },
+		schemas.User{ID: 2, Role: types.UserRoleTeacher}), ts
+}
+
+func TestTasksManagementRoutes(t *testing.T) {
+	runRouteCases(t, taskMgmtSetup, []routeCase[*mock_service.MockTaskService]{
+		{name: "managed: default scope", method: http.MethodGet, path: "/tasks/managed",
+			expect: func(ts *mock_service.MockTaskService) {
+				ts.EXPECT().GetManagedTasks(any_, any_, false, any_).Return(schemas.PaginatedResult[[]schemas.ManagedTask]{}, nil)
+			}, status: http.StatusOK},
+		{name: "managed: scope all", method: http.MethodGet, path: "/tasks/managed?scope=all",
+			expect: func(ts *mock_service.MockTaskService) {
+				ts.EXPECT().GetManagedTasks(any_, any_, true, any_).Return(schemas.PaginatedResult[[]schemas.ManagedTask]{}, errors.ErrForbidden)
+			}, status: http.StatusForbidden},
+		{name: "managed: bad scope", method: http.MethodGet, path: "/tasks/managed?scope=x", status: http.StatusBadRequest},
+		{name: "managed: wrong method", method: http.MethodPost, path: "/tasks/managed", status: http.StatusMethodNotAllowed},
+		{name: "upload: wrong method on collection", method: http.MethodGet, path: "/tasks", status: http.StatusMethodNotAllowed},
+	})
+}
+
+func TestUploadTask(t *testing.T) {
+	post := func(h http.Handler, title, fileName string) *httptest.ResponseRecorder {
+		fields := map[string]string{}
+		if title != "" {
+			fields["title"] = title
+		}
+		fileField := ""
+		if fileName != "" {
+			fileField = "archive"
+		}
+		body, ct := multipartBody(t, fields, fileField, fileName, "PK")
+		req := httptest.NewRequest(http.MethodPost, "/tasks", body)
+		req.Header.Set("Content-Type", ct)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		return w
+	}
+
+	t.Run("not multipart", func(t *testing.T) {
+		h, _ := taskMgmtSetup(t)
+		assert.Equal(t, http.StatusBadRequest, serve(h, http.MethodPost, "/tasks", `{}`).Code)
+	})
+	t.Run("missing title", func(t *testing.T) {
+		h, _ := taskMgmtSetup(t)
+		assert.Equal(t, http.StatusBadRequest, post(h, "", "task.zip").Code)
+	})
+	t.Run("missing archive", func(t *testing.T) {
+		h, _ := taskMgmtSetup(t)
+		assert.Equal(t, http.StatusBadRequest, post(h, "Sum", "").Code)
+	})
+	t.Run("wrong archive type", func(t *testing.T) {
+		h, _ := taskMgmtSetup(t)
+		w := post(h, "Sum", "task.rar")
+		assert.Equal(t, http.StatusBadRequest, w.Code)
+		assert.Contains(t, w.Body.String(), "task.rar")
+	})
+	t.Run("create fails", func(t *testing.T) {
+		h, ts := taskMgmtSetup(t)
+		ts.EXPECT().Create(any_, any_, any_).Return(int64(0), errors.ErrTaskExists)
+		assert.Equal(t, http.StatusConflict, post(h, "Sum", "task.zip").Code)
+	})
+	t.Run("processing fails", func(t *testing.T) {
+		h, ts := taskMgmtSetup(t)
+		ts.EXPECT().Create(any_, any_, any_).Return(int64(4), nil)
+		ts.EXPECT().ProcessAndUpload(any_, any_, int64(4), any_).Return(errors.ErrIOCountMismatch)
+		assert.Equal(t, http.StatusBadRequest, post(h, "Sum", "task.tar.gz").Code)
+	})
+	t.Run("ok", func(t *testing.T) {
+		h, ts := taskMgmtSetup(t)
+		ts.EXPECT().Create(any_, any_, any_).DoAndReturn(func(_, _ any, task *schemas.Task) (int64, error) {
+			assert.Equal(t, "Sum", task.Title)
+			assert.Equal(t, int64(2), task.CreatedBy)
+			return 4, nil
+		})
+		ts.EXPECT().ProcessAndUpload(any_, any_, int64(4), any_).Return(nil)
+		w := post(h, "Sum", "task.zip")
+		require.Equal(t, http.StatusOK, w.Code)
+		var body httputils.APIResponse[schemas.TaskCreateResponse]
+		require.NoError(t, json.NewDecoder(w.Body).Decode(&body))
+		assert.Equal(t, int64(4), body.Data.ID)
 	})
 }

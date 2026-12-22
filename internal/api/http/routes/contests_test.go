@@ -14,9 +14,11 @@ import (
 	"github.com/mini-maxit/backend/internal/api/http/routes"
 	"github.com/mini-maxit/backend/internal/testutils"
 	"github.com/mini-maxit/backend/package/domain/schemas"
+	"github.com/mini-maxit/backend/package/domain/types"
 	"github.com/mini-maxit/backend/package/errors"
 	mock_service "github.com/mini-maxit/backend/package/service/mocks"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 )
 
@@ -383,5 +385,92 @@ func TestGetContestTasks(t *testing.T) {
 		defer resp.Body.Close()
 
 		assert.Equal(t, http.StatusOK, resp.StatusCode)
+	})
+}
+
+var studentUser = schemas.User{ID: 3, Role: types.UserRoleStudent}
+
+func contestSetup(t *testing.T) (http.Handler, *mock_service.MockContestService) {
+	ctrl := gomock.NewController(t)
+	cs := mock_service.NewMockContestService(ctrl)
+	route := routes.NewContestRoute(cs, mock_service.NewMockSubmissionService(ctrl))
+	return newRouteHarness(func(r *mux.Router) { routes.RegisterContestRoutes(r, route) }, studentUser), cs
+}
+
+func TestContestRoutes(t *testing.T) {
+	now := time.Now()
+	userContests := &schemas.UserContestsWithStats{
+		Ongoing:  []schemas.ContestWithStats{{ContestDetailed: schemas.ContestDetailed{BaseContest: schemas.BaseContest{ID: 1, StartAt: now}}}},
+		Upcoming: []schemas.ContestWithStats{{ContestDetailed: schemas.ContestDetailed{BaseContest: schemas.BaseContest{ID: 2, StartAt: now}}}},
+		Past:     []schemas.PastContestWithStats{{ContestDetailed: schemas.ContestDetailed{BaseContest: schemas.BaseContest{ID: 3, StartAt: now}}}},
+	}
+	ids := func(t *testing.T, w *httptest.ResponseRecorder) []int64 {
+		var body httputils.APIResponse[[]schemas.ContestWithStats]
+		require.NoError(t, json.NewDecoder(w.Body).Decode(&body))
+		out := make([]int64, len(body.Data))
+		for i, c := range body.Data {
+			out[i] = c.ID
+		}
+		return out
+	}
+
+	runRouteCases(t, contestSetup, []routeCase[*mock_service.MockContestService]{
+		{name: "active: ongoing then upcoming", method: http.MethodGet, path: pathContestsMyActive,
+			expect: func(cs *mock_service.MockContestService) {
+				cs.EXPECT().GetUserContests(any_, int64(3)).Return(userContests, nil)
+			},
+			status: http.StatusOK,
+			check:  func(t *testing.T, w *httptest.ResponseRecorder) { assert.Equal(t, []int64{1, 2}, ids(t, w)) }},
+		{name: "active: user missing", method: http.MethodGet, path: pathContestsMyActive,
+			expect: func(cs *mock_service.MockContestService) {
+				cs.EXPECT().GetUserContests(any_, int64(3)).Return(nil, errors.ErrNotFound)
+			},
+			status: http.StatusNotFound},
+		{name: "active: wrong method", method: http.MethodPost, path: pathContestsMyActive, status: http.StatusMethodNotAllowed},
+		{name: "past: only past", method: http.MethodGet, path: pathContestsMyPast,
+			expect: func(cs *mock_service.MockContestService) {
+				cs.EXPECT().GetUserContests(any_, int64(3)).Return(userContests, nil)
+			},
+			status: http.StatusOK,
+			check:  func(t *testing.T, w *httptest.ResponseRecorder) { assert.Equal(t, []int64{3}, ids(t, w)) }},
+		{name: "past: error", method: http.MethodGet, path: pathContestsMyPast,
+			expect: func(cs *mock_service.MockContestService) {
+				cs.EXPECT().GetUserContests(any_, int64(3)).Return(nil, errors.ErrNotFound)
+			},
+			status: http.StatusNotFound},
+		{name: "past: wrong method", method: http.MethodDelete, path: pathContestsMyPast, status: http.StatusMethodNotAllowed},
+
+		{name: "task progress: ok", method: http.MethodGet, path: pathContests1TasksUserStatistics,
+			expect: func(cs *mock_service.MockContestService) {
+				cs.EXPECT().GetTaskProgressForContest(any_, any_, int64(1)).Return([]schemas.TaskWithContestStats{}, nil)
+			}, status: http.StatusOK},
+		{name: "task progress: forbidden", method: http.MethodGet, path: pathContests1TasksUserStatistics,
+			expect: func(cs *mock_service.MockContestService) {
+				cs.EXPECT().GetTaskProgressForContest(any_, any_, int64(1)).Return(nil, errors.ErrForbidden)
+			}, status: http.StatusForbidden},
+		{name: "task progress: bad id", method: http.MethodGet, path: "/contests/x/tasks/user-statistics", status: http.StatusBadRequest},
+		{name: "task progress: wrong method", method: http.MethodPost, path: pathContests1TasksUserStatistics, status: http.StatusMethodNotAllowed},
+
+		{name: "contest task: ok", method: http.MethodGet, path: pathContests1Tasks9,
+			expect: func(cs *mock_service.MockContestService) {
+				cs.EXPECT().GetContestTask(any_, any_, int64(1), int64(9)).Return(&schemas.TaskDetailed{ID: 9}, nil)
+			}, status: http.StatusOK},
+		{name: "contest task: not started", method: http.MethodGet, path: pathContests1Tasks9,
+			expect: func(cs *mock_service.MockContestService) {
+				cs.EXPECT().GetContestTask(any_, any_, int64(1), int64(9)).Return(nil, errors.ErrTaskNotStarted)
+			}, status: http.StatusForbidden},
+		{name: "contest task: bad task id", method: http.MethodGet, path: "/contests/1/tasks/x", status: http.StatusBadRequest},
+		{name: "contest task: bad contest id", method: http.MethodGet, path: "/contests/x/tasks/9", status: http.StatusBadRequest},
+		{name: "contest task: wrong method", method: http.MethodPost, path: pathContests1Tasks9, status: http.StatusMethodNotAllowed},
+
+		{name: "tasks: default status ongoing", method: http.MethodGet, path: pathContests1Tasks,
+			expect: func(cs *mock_service.MockContestService) {
+				cs.EXPECT().GetStartedTasksForContest(any_, any_, int64(1), types.ContestStatusOngoing).Return(nil, nil)
+			}, status: http.StatusOK},
+		{name: "tasks: past filter", method: http.MethodGet, path: "/contests/1/tasks?status=past",
+			expect: func(cs *mock_service.MockContestService) {
+				cs.EXPECT().GetStartedTasksForContest(any_, any_, int64(1), types.ContestStatusPast).Return(nil, nil)
+			}, status: http.StatusOK},
+		{name: "tasks: invalid status", method: http.MethodGet, path: "/contests/1/tasks?status=soon", status: http.StatusBadRequest},
 	})
 }

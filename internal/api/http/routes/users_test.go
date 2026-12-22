@@ -912,3 +912,55 @@ func SetPathValue(r *http.Request, name, value string) *http.Request {
 	r = mux.SetURLVars(r, map[string]string{name: value})
 	return r
 }
+
+func userSetup(t *testing.T) (http.Handler, *mock_service.MockUserService) {
+	ctrl := gomock.NewController(t)
+	us := mock_service.NewMockUserService(ctrl)
+	route := routes.NewUserRoute(us)
+	return newRouteHarness(func(r *mux.Router) { routes.RegisterUserRoutes(r, route) },
+		schemas.User{ID: 1, Role: types.UserRoleAdmin}), us
+}
+
+func TestUserAdminRoutes(t *testing.T) {
+	runRouteCases(t, userSetup, []routeCase[*mock_service.MockUserService]{
+		{name: "reset password: ok", method: http.MethodPost, path: pathUsers7PasswordReset,
+			expect: func(us *mock_service.MockUserService) {
+				us.EXPECT().ResetPassword(any_, any_, int64(7)).Return("N3w!pass", nil)
+			},
+			status: http.StatusOK,
+			check: func(t *testing.T, w *httptest.ResponseRecorder) {
+				var body httputils.APIResponse[schemas.UserResetPasswordResponse]
+				require.NoError(t, json.NewDecoder(w.Body).Decode(&body))
+				assert.Equal(t, "N3w!pass", body.Data.NewPassword)
+			}},
+		{name: "reset password: forbidden", method: http.MethodPost, path: pathUsers7PasswordReset,
+			expect: func(us *mock_service.MockUserService) {
+				us.EXPECT().ResetPassword(any_, any_, int64(7)).Return("", errors.ErrForbidden)
+			},
+			status: http.StatusForbidden},
+		{name: "reset password: bad id", method: http.MethodPost, path: "/users/x/password/reset", status: http.StatusBadRequest},
+		{name: "reset password: wrong method", method: http.MethodGet, path: pathUsers7PasswordReset, status: http.StatusMethodNotAllowed},
+		{name: "delete: ok", method: http.MethodDelete, path: pathUsers7,
+			expect: func(us *mock_service.MockUserService) { us.EXPECT().Delete(any_, any_, int64(7)).Return(nil) },
+			status: http.StatusOK},
+		{name: "delete: not found", method: http.MethodDelete, path: pathUsers7,
+			expect: func(us *mock_service.MockUserService) {
+				us.EXPECT().Delete(any_, any_, int64(7)).Return(errors.ErrUserNotFound)
+			},
+			status: http.StatusNotFound},
+		{name: "delete: bad id", method: http.MethodDelete, path: "/users/x", status: http.StatusBadRequest},
+		{name: "restore: ok", method: http.MethodPost, path: "/users/7/restore",
+			expect: func(us *mock_service.MockUserService) { us.EXPECT().Restore(any_, any_, int64(7)).Return(nil) },
+			status: http.StatusOK},
+		{name: "restore: wrong method", method: http.MethodGet, path: "/users/7/restore", status: http.StatusMethodNotAllowed},
+		{name: "users/{id}: wrong method", method: http.MethodPut, path: pathUsers7, status: http.StatusMethodNotAllowed},
+	})
+
+	t.Run("create users is not implemented", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		route := routes.NewUserRoute(mock_service.NewMockUserService(ctrl))
+		w := httptest.NewRecorder()
+		route.CreateUsers(w, httptest.NewRequest(http.MethodPost, "/users", nil))
+		assert.Equal(t, http.StatusNotImplemented, w.Code)
+	})
+}
