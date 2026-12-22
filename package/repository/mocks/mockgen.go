@@ -1193,6 +1193,20 @@ func (mr *MockTaskRepositoryMockRecorder) GetLiveAssignedTasksGroupedByContest(d
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetLiveAssignedTasksGroupedByContest", reflect.TypeOf((*MockTaskRepository)(nil).GetLiveAssignedTasksGroupedByContest), db, userID, limit, offset)
 }
 
+// SetLanguages mocks base method.
+func (m *MockTaskRepository) SetLanguages(db database.Database, taskID int64, languageIDs []int64) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetLanguages", db, taskID, languageIDs)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetLanguages indicates an expected call of SetLanguages.
+func (mr *MockTaskRepositoryMockRecorder) SetLanguages(db, taskID, languageIDs any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetLanguages", reflect.TypeOf((*MockTaskRepository)(nil).SetLanguages), db, taskID, languageIDs)
+}
+
 // MockTestRepository is a mock of TestRepository interface.
 type MockTestRepository struct {
 	ctrl     *gomock.Controller

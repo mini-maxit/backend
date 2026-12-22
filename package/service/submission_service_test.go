@@ -1314,3 +1314,19 @@ func TestAuthorizeFilters(t *testing.T) {
 		assert.ErrorIs(t, err, boom)
 	})
 }
+
+func TestSubmit_RejectsLanguageNotAcceptedByTask(t *testing.T) {
+	db := &testutils.MockDatabase{}
+	user := &schemas.User{ID: 4, Role: types.UserRoleTeacher}
+	s := setupSubmissionServiceTest(t)
+	task := &schemas.TaskDetailed{ID: 7, Languages: []schemas.LanguageConfig{{ID: 2}}}
+	s.taskService.EXPECT().Get(db, user, int64(7)).Return(task, nil).Times(2)
+
+	_, err := s.service.Submit(db, user, 7, 1, nil, "f")
+	require.ErrorIs(t, err, errors.ErrInvalidLanguage)
+
+	// An accepted language gets past the check, to the permission check.
+	s.accessControlService.EXPECT().CanUserAccess(db, types.ResourceTypeTask, int64(7), user, types.PermissionEdit).Return(errors.ErrForbidden)
+	_, err = s.service.Submit(db, user, 7, 2, nil, "f")
+	require.ErrorIs(t, err, errors.ErrForbidden)
+}

@@ -856,3 +856,58 @@ func TestUploadTask(t *testing.T) {
 		assert.Equal(t, int64(4), body.Data.ID)
 	})
 }
+
+func TestTaskLanguagesFormField(t *testing.T) {
+	send := func(h http.Handler, method, path string, languageIDs ...string) *httptest.ResponseRecorder {
+		var body bytes.Buffer
+		form := multipart.NewWriter(&body)
+		require.NoError(t, form.WriteField("title", "Sum"))
+		for _, id := range languageIDs {
+			require.NoError(t, form.WriteField("languageIds", id))
+		}
+		if method == http.MethodPost {
+			_, err := form.CreateFormFile("archive", "task.zip")
+			require.NoError(t, err)
+		}
+		require.NoError(t, form.Close())
+		req := httptest.NewRequest(method, path, &body)
+		req.Header.Set("Content-Type", form.FormDataContentType())
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		return w
+	}
+	expectIDs := func(want *[]int64) func(_, _ any, _ int64, edit *schemas.EditTask) error {
+		return func(_, _ any, _ int64, edit *schemas.EditTask) error {
+			assert.Equal(t, want, edit.LanguageIDs)
+			return nil
+		}
+	}
+
+	t.Run("upload", func(t *testing.T) {
+		h, ts := taskMgmtSetup(t)
+		ts.EXPECT().Create(any_, any_, any_).Return(int64(4), nil)
+		ts.EXPECT().Edit(any_, any_, int64(4), any_).DoAndReturn(expectIDs(&[]int64{1, 3}))
+		ts.EXPECT().ProcessAndUpload(any_, any_, int64(4), any_).Return(nil)
+		assert.Equal(t, http.StatusOK, send(h, http.MethodPost, "/tasks", "1", "3").Code)
+	})
+	t.Run("upload with unknown language", func(t *testing.T) {
+		h, ts := taskMgmtSetup(t)
+		ts.EXPECT().Create(any_, any_, any_).Return(int64(4), nil)
+		ts.EXPECT().Edit(any_, any_, int64(4), any_).Return(errors.ErrInvalidLanguage)
+		assert.Equal(t, http.StatusBadRequest, send(h, http.MethodPost, "/tasks", "99").Code)
+	})
+	t.Run("not a number", func(t *testing.T) {
+		h, _ := taskMgmtSetup(t)
+		assert.Equal(t, http.StatusBadRequest, send(h, http.MethodPost, "/tasks", "cpp").Code)
+	})
+	t.Run("edit without the field keeps languages", func(t *testing.T) {
+		h, ts := taskMgmtSetup(t)
+		ts.EXPECT().Edit(any_, any_, int64(4), any_).DoAndReturn(expectIDs(nil))
+		assert.Equal(t, http.StatusOK, send(h, http.MethodPatch, "/tasks/4").Code)
+	})
+	t.Run("edit with an empty field accepts all", func(t *testing.T) {
+		h, ts := taskMgmtSetup(t)
+		ts.EXPECT().Edit(any_, any_, int64(4), any_).DoAndReturn(expectIDs(&[]int64{}))
+		assert.Equal(t, http.StatusOK, send(h, http.MethodPatch, "/tasks/4", "").Code)
+	})
+}

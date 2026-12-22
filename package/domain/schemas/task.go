@@ -7,7 +7,8 @@ import (
 )
 
 type EditTask struct {
-	Title *string `json:"title,omitempty"`
+	Title       *string  `json:"title,omitempty"`
+	LanguageIDs *[]int64 `json:"languageIds,omitempty"` // nil keeps the current languages, empty accepts all
 }
 
 type Task struct {
@@ -40,6 +41,8 @@ type TaskDetailed struct {
 	CreatedBy      int64     `json:"createdBy"`
 	Creator        UserInfo  `json:"creator"`
 	CreatedAt      time.Time `json:"createdAt"`
+	// Languages accepted for this task. Empty means every enabled language.
+	Languages []LanguageConfig `json:"languages"`
 }
 
 type TaskCreateResponse struct {

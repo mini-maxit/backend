@@ -1142,3 +1142,20 @@ func TestGetManagedTasks(t *testing.T) {
 		require.Error(t, err)
 	})
 }
+
+func TestEditTaskLanguages(t *testing.T) {
+	db := &testutils.MockDatabase{}
+	ctrl := gomock.NewController(t)
+	tr := mock_repository.NewMockTaskRepository(ctrl)
+	acs := mock_service.NewMockAccessControlService(ctrl)
+	ts := service.NewTaskService(nil, nil, tr, nil, nil, nil, nil, nil, acs)
+	tr.EXPECT().Get(db, int64(1)).Return(&models.Task{ID: 1}, nil).Times(2)
+	acs.EXPECT().CanUserAccess(db, types.ResourceTypeTask, int64(1), adminUser, types.PermissionEdit).Return(nil).Times(2)
+	ids := []int64{2, 3}
+
+	tr.EXPECT().SetLanguages(db, int64(1), ids).Return(nil)
+	require.NoError(t, ts.Edit(db, adminUser, 1, &schemas.EditTask{LanguageIDs: &ids}))
+
+	tr.EXPECT().SetLanguages(db, int64(1), ids).Return(gorm.ErrRecordNotFound)
+	require.ErrorIs(t, ts.Edit(db, adminUser, 1, &schemas.EditTask{LanguageIDs: &ids}), errors.ErrInvalidLanguage)
+}

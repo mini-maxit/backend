@@ -37,12 +37,13 @@ type tasksManagementRoute struct {
 //	@Description	Uploads a task to the FileStorage service
 //	@Accept			multipart/form-data
 //	@Produce		json
-//	@Param			title	formData	string	true	"Name of the task"
-//	@Param			archive	formData	file	true	"Task archive"
-//	@Failure		405		{object}	httputils.APIError
-//	@Failure		400		{object}	httputils.APIError
-//	@Failure		500		{object}	httputils.APIError
-//	@Success		200		{object}	httputils.APIResponse[schemas.TaskCreateResponse]
+//	@Param			title		formData	string	true	"Name of the task"
+//	@Param			archive		formData	file	true	"Task archive"
+//	@Param			languageIds	formData	[]int	false	"IDs of accepted languages, one field per ID. Leave out to accept all"	collectionFormat(multi)
+//	@Failure		405			{object}	httputils.APIError
+//	@Failure		400			{object}	httputils.APIError
+//	@Failure		500			{object}	httputils.APIError
+//	@Success		200			{object}	httputils.APIResponse[schemas.TaskCreateResponse]
 //	@Router			/tasks-management/tasks/ [post]
 func (tr *tasksManagementRoute) UploadTask(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
@@ -64,7 +65,11 @@ func (tr *tasksManagementRoute) UploadTask(w http.ResponseWriter, r *http.Reques
 		httputils.ReturnError(w, http.StatusBadRequest, "Task name is required.")
 		return
 	}
-	var err error
+	languageIDs, err := parseLanguageIDs(r)
+	if err != nil {
+		httputils.ReturnError(w, http.StatusBadRequest, "Invalid language ID.")
+		return
+	}
 
 	// Extract the uploaded file
 	file, handler, err := r.FormFile("archive")
@@ -106,6 +111,14 @@ func (tr *tasksManagementRoute) UploadTask(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
+	if languageIDs != nil {
+		err = tr.taskService.Edit(db, currentUser, taskID, &schemas.EditTask{LanguageIDs: languageIDs})
+		if err != nil {
+			httputils.HandleServiceError(w, err, db, tr.logger)
+			return
+		}
+	}
+
 	err = tr.taskService.ProcessAndUpload(db, currentUser, taskID, filePath)
 	if err != nil {
 		httputils.HandleServiceError(w, err, db, tr.logger)
@@ -124,6 +137,7 @@ func (tr *tasksManagementRoute) UploadTask(w http.ResponseWriter, r *http.Reques
 //	@Param			id			path		int		true	"Task ID"
 //	@Param			title		formData	string	false	"New title for the task"
 //	@Param			archive		formData	file	false	"New archive for the task"
+//	@Param			languageIds	formData	[]int	false	"IDs of accepted languages, one field per ID. Leave out to keep the current ones, send one empty field to accept all"	collectionFormat(multi)
 //	@Failure		400			{object}	httputils.APIError
 //	@Failure		403			{object}	httputils.APIError
 //	@Failure		405			{object}	httputils.APIError
@@ -152,6 +166,11 @@ func (tr *tasksManagementRoute) EditTask(w http.ResponseWriter, r *http.Request)
 	newTitle := r.FormValue("title")
 	if newTitle != "" {
 		request.Title = &newTitle
+	}
+	request.LanguageIDs, err = parseLanguageIDs(r)
+	if err != nil {
+		httputils.ReturnError(w, http.StatusBadRequest, "Invalid language ID.")
+		return
 	}
 
 	db := httputils.GetDatabase(r)
@@ -451,6 +470,27 @@ func RegisterTasksManagementRoutes(mux *mux.Router, route TasksManagementRoute) 
 			httputils.ReturnError(w, http.StatusMethodNotAllowed, "Method not allowed")
 		}
 	})
+}
+
+// parseLanguageIDs reads the repeated "languageIds" form field. It returns nil if the field was not sent.
+// The form must be parsed already.
+func parseLanguageIDs(r *http.Request) (*[]int64, error) {
+	values, ok := r.PostForm["languageIds"]
+	if !ok {
+		return nil, nil //nolint:nilnil // nil means "not sent"
+	}
+	ids := make([]int64, 0, len(values))
+	for _, value := range values {
+		if value == "" {
+			continue
+		}
+		id, err := strconv.ParseInt(value, 10, 64)
+		if err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return &ids, nil
 }
 
 func isValidFileFormat(filename string) bool {
