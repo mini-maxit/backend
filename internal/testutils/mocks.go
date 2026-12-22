@@ -28,6 +28,13 @@ func (db *MockDatabase) Commit() error {
 	return nil
 }
 
+func (db *MockDatabase) Transaction(fn func(database.Database) error) error {
+	if db.invalid {
+		return gorm.ErrInvalidDB
+	}
+	return fn(db)
+}
+
 func (db *MockDatabase) Rollback() {
 	db.txStarted = false
 }

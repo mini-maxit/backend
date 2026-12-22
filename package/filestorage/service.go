@@ -12,10 +12,10 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"sort"
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/mini-maxit/backend/package/utils"
 	"github.com/mini-maxit/file-storage/pkg/filestorage"
 	"go.uber.org/zap"
@@ -77,13 +77,16 @@ type FileStorageService interface {
 	ServerType() string
 }
 
+// maxUnpackedSize limits what one archive may write to disk. The upload itself is limited to 50 MB.
+const maxUnpackedSize = 1 << 30
+
 type Decompressor interface {
 	DecompressArchive(archivePath string, pattern string) (string, error)
 }
 
 type decompressor struct{}
 
-func (d *decompressor) DecompressArchive(archivePath string, pattern string) (string, error) {
+func (d *decompressor) DecompressArchive(archivePath string, pattern string) (_ string, err error) {
 	folderPath, err := os.MkdirTemp(os.TempDir(), pattern)
 	if err != nil {
 		return "", &DecompressionError{
@@ -95,6 +98,12 @@ func (d *decompressor) DecompressArchive(archivePath string, pattern string) (st
 			},
 		}
 	}
+
+	defer func() {
+		if err != nil {
+			_ = os.RemoveAll(folderPath)
+		}
+	}()
 
 	if strings.HasSuffix(archivePath, ".gz") {
 		err := d.decompressGzip(archivePath, folderPath)
@@ -134,6 +143,28 @@ func (d *decompressor) DecompressArchive(archivePath string, pattern string) (st
 	return folderPath, nil
 }
 
+func unsafePathError(archivePath, name string) error {
+	return &DecompressionError{
+		ArchivePath: archivePath,
+		Message:     fmt.Sprintf("archive entry points outside the archive: %s", name),
+		Context:     map[string]any{contextKeyFileName: name},
+	}
+}
+
+// writeFile writes one archive entry and takes its size off remaining. It fails once remaining is used up.
+func writeFile(filePath string, content io.Reader, remaining *int64) error {
+	outFile, err := os.Create(filePath)
+	if err != nil {
+		return err
+	}
+	written, err := io.Copy(outFile, io.LimitReader(content, *remaining+1))
+	*remaining -= written
+	if *remaining < 0 {
+		err = fmt.Errorf("archive unpacks to more than %d bytes", int64(maxUnpackedSize))
+	}
+	return errors.Join(err, outFile.Close())
+}
+
 // decompressGzip decompresses a Gzip archive from archivePath to a new directory in the newPath
 func (d *decompressor) decompressGzip(archivePath string, newPath string) error {
 	file, err := os.Open(archivePath)
@@ -163,6 +194,7 @@ func (d *decompressor) decompressGzip(archivePath string, newPath string) error 
 	defer closeIO(uncompressedStream)
 
 	tarReader := tar.NewReader(uncompressedStream)
+	remaining := int64(maxUnpackedSize)
 
 	for {
 		header, err := tarReader.Next()
@@ -178,6 +210,10 @@ func (d *decompressor) decompressGzip(archivePath string, newPath string) error 
 					contextKeyDestination: newPath,
 				},
 			}
+		}
+
+		if !filepath.IsLocal(header.Name) {
+			return unsafePathError(archivePath, header.Name)
 		}
 
 		switch header.Typeflag {
@@ -209,21 +245,7 @@ func (d *decompressor) decompressGzip(archivePath string, newPath string) error 
 				}
 			}
 
-			outFile, err := os.Create(filePath)
-			if err != nil {
-				return &DecompressionError{
-					ArchivePath: archivePath,
-					Message:     "failed to create file",
-					Cause:       err,
-					Context: map[string]any{
-						contextKeyFilePath: filePath,
-						"header_name":      header.Name,
-					},
-				}
-			}
-			defer closeIO(outFile)
-
-			if _, err := io.Copy(outFile, tarReader); err != nil {
+			if err := writeFile(filePath, tarReader, &remaining); err != nil {
 				return &DecompressionError{
 					ArchivePath: archivePath,
 					Message:     "failed to write file content",
@@ -264,7 +286,11 @@ func (d *decompressor) decompressZip(archivePath string, newPath string) error {
 	}
 	defer closeIO(r)
 
+	remaining := int64(maxUnpackedSize)
 	for _, f := range r.File {
+		if !filepath.IsLocal(f.Name) {
+			return unsafePathError(archivePath, f.Name)
+		}
 		filePath := filepath.Join(newPath, f.Name)
 
 		if f.FileInfo().IsDir() {
@@ -304,23 +330,9 @@ func (d *decompressor) decompressZip(archivePath string, newPath string) error {
 					},
 				}
 			}
-			defer closeIO(inFile)
-
-			outFile, err := os.Create(filePath)
+			err = writeFile(filePath, inFile, &remaining)
+			closeIO(inFile)
 			if err != nil {
-				return &DecompressionError{
-					ArchivePath: archivePath,
-					Message:     "failed to create file",
-					Cause:       err,
-					Context: map[string]any{
-						contextKeyFilePath: filePath,
-						contextKeyZipEntry: f.Name,
-					},
-				}
-			}
-			defer closeIO(outFile)
-
-			if _, err := io.Copy(outFile, inFile); err != nil {
 				return &DecompressionError{
 					ArchivePath: archivePath,
 					Message:     "failed to write file content",
@@ -449,7 +461,10 @@ func (f *fileStorageService) UploadTask(taskID int64, archivePath string) (*Uplo
 		return nil, fmt.Errorf("failed to ensure bucket exists: %w", err)
 	}
 
-	taskBasePath := fmt.Sprintf("task/%d", taskID)
+	// Every upload gets its own folder: submissions already queued keep their files, and workers, which cache files
+	// by path, never use old ones.
+	// shortcut: files of replaced uploads stay in storage, clean them up if disk space becomes a problem.
+	taskBasePath := fmt.Sprintf("task/%d/%s", taskID, uuid.NewString())
 
 	// Upload description file
 	descriptionFile, err := f.uploadDescriptionFile(folderPath, taskBasePath)
@@ -566,9 +581,7 @@ func (f *fileStorageService) uploadDirectoryFiles(basePath, dirName, taskBasePat
 		}
 	}
 
-	sort.Slice(uploadedFiles, func(i, j int) bool {
-		return uploadedFiles[i].Filename < uploadedFiles[j].Filename
-	})
+	sortByTestNumber(uploadedFiles, func(file UploadedFile) string { return file.Filename })
 
 	return uploadedFiles, nil
 }

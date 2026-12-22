@@ -3,6 +3,7 @@ package queue_test
 import (
 	"context"
 	stderrors "errors"
+	"os"
 	"sync"
 	"testing"
 	"time"
@@ -16,6 +17,13 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 )
+
+func TestMain(m *testing.M) {
+	*queue.RetryDelay = time.Millisecond
+	os.Exit(m.Run())
+}
+
+const taskMessage = `{"message_id":"12","type":"task","ok":true}`
 
 // fakeClient is a minimal queue.Client whose Consume channel the test feeds directly.
 type fakeClient struct {
@@ -41,14 +49,22 @@ type outcome string
 const (
 	outcomeAck    outcome = "ack"
 	outcomeNack   outcome = "nack"
+	outcomeRetry  outcome = "requeue"
 	outcomeReject outcome = "reject"
 )
 
 type recordingAck struct{ out chan outcome }
 
-func (a recordingAck) Ack(uint64, bool) error        { a.out <- outcomeAck; return nil }
-func (a recordingAck) Nack(uint64, bool, bool) error { a.out <- outcomeNack; return nil }
-func (a recordingAck) Reject(uint64, bool) error     { a.out <- outcomeReject; return nil }
+func (a recordingAck) Ack(uint64, bool) error { a.out <- outcomeAck; return nil }
+func (a recordingAck) Nack(_ uint64, _ bool, requeue bool) error {
+	if requeue {
+		a.out <- outcomeRetry
+	} else {
+		a.out <- outcomeNack
+	}
+	return nil
+}
+func (a recordingAck) Reject(uint64, bool) error { a.out <- outcomeReject; return nil }
 
 type listenerFixture struct {
 	client *fakeClient
@@ -66,6 +82,7 @@ func newListenerFixture(t *testing.T) *listenerFixture {
 		ss:     mock_service.NewMockSubmissionService(ctrl),
 		ls:     mock_service.NewMockLanguageService(ctrl),
 	}
+	f.qs.EXPECT().RetryPendingSubmissions(gomock.Any()).Return(nil).AnyTimes()
 	f.l = queue.NewListener(&testutils.MockDatabase{}, mock_service.NewMockTaskService(ctrl), f.qs, f.ss, f.ls, f.client, "responses")
 	return f
 }
@@ -88,10 +105,27 @@ func (f *listenerFixture) send(t *testing.T, body string) outcome {
 	}
 }
 
-func TestListener_StartFailsWhenHandshakeFails(t *testing.T) {
+func TestListener_StartsWithoutBroker(t *testing.T) {
 	f := newListenerFixture(t)
 	f.qs.EXPECT().PublishHandshake().Return(stderrors.New("no queue"))
-	require.Error(t, f.l.Start())
+	require.NoError(t, f.l.Start())
+	require.NoError(t, f.l.Shutdown())
+}
+
+func TestListener_QueuesPendingSubmissions(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	qs := mock_service.NewMockQueueService(ctrl)
+	qs.EXPECT().PublishHandshake().Return(nil)
+	called := make(chan struct{})
+	qs.EXPECT().RetryPendingSubmissions(gomock.Any()).DoAndReturn(func(any) error { close(called); return nil })
+	l := queue.NewListener(&testutils.MockDatabase{}, nil, qs, nil, nil, &fakeClient{}, "responses")
+	require.NoError(t, l.Start())
+	select {
+	case <-called:
+	case <-time.After(5 * time.Second):
+		t.Fatal("pending submissions were not queued")
+	}
+	require.NoError(t, l.Shutdown())
 }
 
 func TestListener_ProcessesMessages(t *testing.T) {
@@ -109,10 +143,28 @@ func TestListener_ProcessesMessages(t *testing.T) {
 		{name: "invalid json", body: `{`, want: outcomeNack},
 		{name: "unknown type", body: `{"message_id":"1","type":"mystery"}`, want: outcomeNack},
 		{name: "task: non-numeric id", body: `{"message_id":"abc","type":"task"}`, want: outcomeNack},
-		{name: "task: result creation fails", body: `{"message_id":"12","type":"task"}`,
+		{name: "task: saved on the second attempt", body: taskMessage,
 			expect: func() {
-				f.ss.EXPECT().CreateSubmissionResult(gomock.Any(), int64(12), gomock.Any()).Return(int64(0), stderrors.New("db"))
+				gomock.InOrder(
+					f.ss.EXPECT().CreateSubmissionResult(gomock.Any(), int64(12), gomock.Any()).Return(int64(0), stderrors.New("db")),
+					f.ss.EXPECT().CreateSubmissionResult(gomock.Any(), int64(12), gomock.Any()).Return(int64(1), nil),
+				)
+			}, want: outcomeAck},
+		{name: "task: result cannot be saved", body: taskMessage,
+			expect: func() {
+				f.ss.EXPECT().CreateSubmissionResult(gomock.Any(), int64(12), gomock.Any()).Return(int64(0), stderrors.New("db")).Times(3)
+				f.ss.EXPECT().MarkFailed(gomock.Any(), int64(12), "The result could not be saved").Return(nil)
 			}, want: outcomeNack},
+		{name: "task: database down", body: taskMessage,
+			expect: func() {
+				f.ss.EXPECT().CreateSubmissionResult(gomock.Any(), int64(12), gomock.Any()).Return(int64(0), stderrors.New("db")).Times(3)
+				f.ss.EXPECT().MarkFailed(gomock.Any(), int64(12), gomock.Any()).Return(stderrors.New("db"))
+			}, want: outcomeRetry},
+		{name: "task: worker error", body: `{"message_id":"12","type":"task","ok":false,"payload":{"error":"bad task"}}`,
+			expect: func() {
+				f.ss.EXPECT().MarkFailed(gomock.Any(), int64(12), "Worker error: bad task").Return(nil)
+			}, want: outcomeAck},
+		{name: "handshake: worker error keeps languages", body: `{"message_id":"h","type":"handshake","ok":false,"payload":{"error":"x"}}`, want: outcomeNack},
 		{name: "task: ok", body: `{"message_id":"12","type":"task","ok":true,"payload":{}}`,
 			expect: func() {
 				f.ss.EXPECT().CreateSubmissionResult(gomock.Any(), int64(12), gomock.Any()).DoAndReturn(
@@ -121,10 +173,10 @@ func TestListener_ProcessesMessages(t *testing.T) {
 						return 1, nil
 					})
 			}, want: outcomeAck},
-		{name: "handshake: bad payload", body: `{"message_id":"h","type":"handshake","payload":"nope"}`, want: outcomeNack},
-		{name: "handshake: init fails", body: `{"message_id":"h","type":"handshake","payload":{"languages":[]}}`,
-			expect: func() { f.ls.EXPECT().Init(gomock.Any(), gomock.Any()).Return(stderrors.New("db")) }, want: outcomeNack},
-		{name: "handshake: ok", body: `{"message_id":"h","type":"handshake","payload":{"languages":[{"name":"CPP","versions":["17"],"extension":"cpp"}]}}`,
+		{name: "handshake: bad payload", body: `{"message_id":"h","type":"handshake","ok":true,"payload":"nope"}`, want: outcomeNack},
+		{name: "handshake: init fails", body: `{"message_id":"h","type":"handshake","ok":true,"payload":{"languages":[]}}`,
+			expect: func() { f.ls.EXPECT().Init(gomock.Any(), gomock.Any()).Return(stderrors.New("db")).Times(3) }, want: outcomeNack},
+		{name: "handshake: ok", body: `{"message_id":"h","type":"handshake","ok":true,"payload":{"languages":[{"name":"CPP","versions":["17"],"extension":"cpp"}]}}`,
 			expect: func() {
 				f.ls.EXPECT().Init(gomock.Any(), gomock.Any()).DoAndReturn(func(_ any, p schemas.HandShakeResponsePayload) error {
 					require.Len(t, p.Languages, 1)
@@ -132,20 +184,21 @@ func TestListener_ProcessesMessages(t *testing.T) {
 					return nil
 				})
 			}, want: outcomeAck},
-		{name: "status: bad payload", body: `{"message_id":"s","type":"status","payload":[]}`, want: outcomeNack},
-		{name: "status: update fails", body: `{"message_id":"s","type":"status","payload":{}}`,
-			expect: func() { f.qs.EXPECT().UpdateWorkerStatus(gomock.Any()).Return(stderrors.New("x")) }, want: outcomeNack},
-		{name: "status: ok", body: `{"message_id":"s","type":"status","payload":{"busy_workers":1,"total_workers":2}}`,
+		{name: "status: bad payload", body: `{"message_id":"s","type":"status","ok":true,"payload":[]}`, want: outcomeNack},
+		{name: "status: update fails", body: `{"message_id":"s","type":"status","ok":true,"payload":{}}`,
+			expect: func() { f.qs.EXPECT().UpdateWorkerStatus(gomock.Any()).Return(stderrors.New("x")).Times(3) }, want: outcomeNack},
+		{name: "status: ok", body: `{"message_id":"s","type":"status","ok":true,"payload":{"busy_workers":1,"total_workers":2}}`,
 			expect: func() {
 				f.qs.EXPECT().UpdateWorkerStatus(gomock.Any()).DoAndReturn(func(p schemas.StatusResponsePayload) error {
 					assert.Equal(t, 2, p.TotalWorkers)
 					return nil
 				})
 			}, want: outcomeAck},
-		{name: "panic in handler is recovered and nacked", body: `{"message_id":"13","type":"task"}`,
+		{name: "panic in handler is recovered and nacked", body: `{"message_id":"13","type":"task","ok":true}`,
 			expect: func() {
 				f.ss.EXPECT().CreateSubmissionResult(gomock.Any(), int64(13), gomock.Any()).DoAndReturn(
-					func(any, int64, schemas.QueueResponseMessage) (int64, error) { panic("boom") })
+					func(any, int64, schemas.QueueResponseMessage) (int64, error) { panic("boom") }).Times(3)
+				f.ss.EXPECT().MarkFailed(gomock.Any(), int64(13), gomock.Any()).Return(nil)
 			}, want: outcomeNack},
 	}
 

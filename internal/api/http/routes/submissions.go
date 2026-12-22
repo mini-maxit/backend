@@ -3,6 +3,7 @@ package routes
 import (
 	"log"
 	"net/http"
+	"os"
 	"strconv"
 
 	"github.com/gorilla/mux"
@@ -344,6 +345,7 @@ func (s *SumbissionImpl) SubmitSolution(w http.ResponseWriter, r *http.Request) 
 		httputils.ReturnError(w, http.StatusInternalServerError, "File upload service temporarily unavailable")
 		return
 	}
+	defer os.Remove(filePath)
 
 	// Extract language
 	languageStr := r.FormValue("languageID")

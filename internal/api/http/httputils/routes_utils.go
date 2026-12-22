@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"unicode"
@@ -109,24 +110,21 @@ func GetQueryParams(query *url.Values) (map[string]any, error) {
 	return queryParams, nil
 }
 
-// SaveMultiPartFile saves an uploaded multipart file to a temporary directory and returns the file path.
+// SaveMultiPartFile saves an uploaded multipart file to its own temporary file, keeping the extension,
+// and returns the file path. The caller must remove the file.
 func SaveMultiPartFile(file multipart.File, handler *multipart.FileHeader) (string, error) {
-	tempDir := os.TempDir()
-
-	filePath := fmt.Sprintf("%s/%s", tempDir, handler.Filename)
-
-	outFile, err := os.Create(filePath)
+	outFile, err := os.CreateTemp("", "upload-*"+filepath.Ext(handler.Filename))
 	if err != nil {
 		return "", err
 	}
-	defer outFile.Close()
 
 	_, err = io.Copy(outFile, file)
-	if err != nil {
+	if err = errors.Join(err, outFile.Close()); err != nil {
+		_ = os.Remove(outFile.Name())
 		return "", err
 	}
 
-	return filePath, nil
+	return outFile.Name(), nil
 }
 
 // ShouldBindJSON binds the request body to a struct and validates it.

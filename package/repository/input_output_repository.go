@@ -8,7 +8,7 @@ import (
 type TestCaseRepository interface {
 	// Create creates a new input output record in the database
 	Create(db database.Database, testCase *models.TestCase) error
-	// DeleteAll deletes all input output records for given task
+	// DeleteAll soft-deletes all input output records for given task; old submissions keep pointing to them
 	DeleteAll(db database.Database, taskID int64) error
 	// GetTestCaseID returns the ID of the input output record with the given task ID and order
 	GetTestCaseID(db database.Database, taskID int64, order int) (int64, error)
@@ -48,7 +48,7 @@ func (i *testCaseRepository) DeleteAll(db database.Database, taskID int64) error
 func (i *testCaseRepository) GetByTask(db database.Database, taskID int64) ([]models.TestCase, error) {
 	tx := db.GetInstance()
 	testCase := []models.TestCase{}
-	err := tx.Model(&models.TestCase{}).Where("task_id = ?", taskID).Find(&testCase).Error
+	err := tx.Model(&models.TestCase{}).Where("task_id = ?", taskID).Order(`"order"`).Find(&testCase).Error
 	if err != nil {
 		return nil, err
 	}

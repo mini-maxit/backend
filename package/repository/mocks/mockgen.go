@@ -344,33 +344,33 @@ func (mr *MockSubmissionRepositoryMockRecorder) GetAllTaskStatsForContestUser(db
 }
 
 // GetAttemptCountForTaskByUser mocks base method.
-func (m *MockSubmissionRepository) GetAttemptCountForTaskByUser(db database.Database, taskID, userID int64) (int, error) {
+func (m *MockSubmissionRepository) GetAttemptCountForTaskByUser(db database.Database, contestID, taskID, userID int64) (int, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetAttemptCountForTaskByUser", db, taskID, userID)
+	ret := m.ctrl.Call(m, "GetAttemptCountForTaskByUser", db, contestID, taskID, userID)
 	ret0, _ := ret[0].(int)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // GetAttemptCountForTaskByUser indicates an expected call of GetAttemptCountForTaskByUser.
-func (mr *MockSubmissionRepositoryMockRecorder) GetAttemptCountForTaskByUser(db, taskID, userID any) *gomock.Call {
+func (mr *MockSubmissionRepositoryMockRecorder) GetAttemptCountForTaskByUser(db, contestID, taskID, userID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAttemptCountForTaskByUser", reflect.TypeOf((*MockSubmissionRepository)(nil).GetAttemptCountForTaskByUser), db, taskID, userID)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAttemptCountForTaskByUser", reflect.TypeOf((*MockSubmissionRepository)(nil).GetAttemptCountForTaskByUser), db, contestID, taskID, userID)
 }
 
 // GetBestScoreForTaskByUser mocks base method.
-func (m *MockSubmissionRepository) GetBestScoreForTaskByUser(db database.Database, taskID, userID int64) (float64, error) {
+func (m *MockSubmissionRepository) GetBestScoreForTaskByUser(db database.Database, contestID, taskID, userID int64) (float64, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetBestScoreForTaskByUser", db, taskID, userID)
+	ret := m.ctrl.Call(m, "GetBestScoreForTaskByUser", db, contestID, taskID, userID)
 	ret0, _ := ret[0].(float64)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // GetBestScoreForTaskByUser indicates an expected call of GetBestScoreForTaskByUser.
-func (mr *MockSubmissionRepositoryMockRecorder) GetBestScoreForTaskByUser(db, taskID, userID any) *gomock.Call {
+func (mr *MockSubmissionRepositoryMockRecorder) GetBestScoreForTaskByUser(db, contestID, taskID, userID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetBestScoreForTaskByUser", reflect.TypeOf((*MockSubmissionRepository)(nil).GetBestScoreForTaskByUser), db, taskID, userID)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetBestScoreForTaskByUser", reflect.TypeOf((*MockSubmissionRepository)(nil).GetBestScoreForTaskByUser), db, contestID, taskID, userID)
 }
 
 // GetLatestForTaskByUser mocks base method.

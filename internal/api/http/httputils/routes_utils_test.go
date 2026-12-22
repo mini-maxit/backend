@@ -135,7 +135,7 @@ func TestSaveMultiPartFile(t *testing.T) {
 	require.NoError(t, err)
 
 	// Prepare file header
-	header := &multipart.FileHeader{Filename: "uploaded.txt"}
+	header := &multipart.FileHeader{Filename: "../uploaded.txt"}
 
 	defer srcFile.Close()
 	savedPath, err := SaveMultiPartFile(srcFile, header)
@@ -145,6 +145,14 @@ func TestSaveMultiPartFile(t *testing.T) {
 	content, err := os.ReadFile(savedPath)
 	require.NoError(t, err)
 	assert.Equal(t, "hello world", string(content))
+	assert.Equal(t, ".txt", filepath.Ext(savedPath))
+
+	// A second upload with the same name must not overwrite the first one.
+	secondPath, err := SaveMultiPartFile(srcFile, header)
+	require.NoError(t, err)
+	assert.NotEqual(t, savedPath, secondPath)
+	require.NoError(t, os.Remove(savedPath))
+	require.NoError(t, os.Remove(secondPath))
 }
 
 func TestSaveMultiPartFile_CreateError(t *testing.T) {

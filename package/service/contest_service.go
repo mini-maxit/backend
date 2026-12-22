@@ -398,12 +398,12 @@ func (cs *contestService) GetTaskProgressForContest(db database.Database, curren
 	result := make([]schemas.TaskWithContestStats, len(taskModels))
 	for i, task := range taskModels {
 		// Get submission statistics for this user and task
-		bestScore, err := cs.submissionRepository.GetBestScoreForTaskByUser(db, task.ID, currentUser.ID)
+		bestScore, err := cs.submissionRepository.GetBestScoreForTaskByUser(db, contestID, task.ID, currentUser.ID)
 		if err != nil {
 			cs.logger.Warnf("Error getting best score for task %d, user %d: %v", task.ID, currentUser.ID, err)
 		}
 
-		attemptCount, err := cs.submissionRepository.GetAttemptCountForTaskByUser(db, task.ID, currentUser.ID)
+		attemptCount, err := cs.submissionRepository.GetAttemptCountForTaskByUser(db, contestID, task.ID, currentUser.ID)
 		if err != nil {
 			cs.logger.Warnf("Error getting attempt count for task %d, user %d: %v", task.ID, currentUser.ID, err)
 		}

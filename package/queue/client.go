@@ -145,9 +145,10 @@ func (c *client) Publish(ctx context.Context, queueName string, replyTo string, 
 	}
 
 	return pubChan.PublishWithContext(ctx, "", queueName, false, false, amqp.Publishing{
-		ContentType: "application/json",
-		Body:        body,
-		ReplyTo:     replyTo,
+		ContentType:  "application/json",
+		DeliveryMode: amqp.Persistent, // a submission must survive a broker restart
+		Body:         body,
+		ReplyTo:      replyTo,
 	})
 }
 

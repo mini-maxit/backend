@@ -62,6 +62,7 @@ func TestGetAllUsers(t *testing.T) {
 	t.Run("Internal server error", func(t *testing.T) {
 		handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			ctx := context.WithValue(r.Context(), httputils.DatabaseKey, db)
+			ctx = context.WithValue(ctx, httputils.UserKey, schemas.User{ID: 1, Role: types.UserRoleTeacher})
 			ctx = context.WithValue(ctx, httputils.QueryParamsKey, map[string]any{})
 			route.GetAllUsers(w, r.WithContext(ctx))
 		})
@@ -90,6 +91,7 @@ func TestGetAllUsers(t *testing.T) {
 	t.Run("Success", func(t *testing.T) {
 		handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			ctx := context.WithValue(r.Context(), httputils.DatabaseKey, db)
+			ctx = context.WithValue(ctx, httputils.UserKey, schemas.User{ID: 1, Role: types.UserRoleTeacher})
 			ctx = context.WithValue(ctx, httputils.QueryParamsKey, map[string]any{})
 			route.GetAllUsers(w, r.WithContext(ctx))
 		})
@@ -125,6 +127,7 @@ func TestGetAllUsers(t *testing.T) {
 	t.Run("Passes search and role filters", func(t *testing.T) {
 		handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			ctx := context.WithValue(r.Context(), httputils.DatabaseKey, db)
+			ctx = context.WithValue(ctx, httputils.UserKey, schemas.User{ID: 1, Role: types.UserRoleTeacher})
 			ctx = context.WithValue(ctx, httputils.QueryParamsKey, map[string]any{"search": "jan", "role": "teacher"})
 			route.GetAllUsers(w, r.WithContext(ctx))
 		})
@@ -143,6 +146,7 @@ func TestGetAllUsers(t *testing.T) {
 	t.Run("Rejects invalid role", func(t *testing.T) {
 		handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			ctx := context.WithValue(r.Context(), httputils.DatabaseKey, db)
+			ctx = context.WithValue(ctx, httputils.UserKey, schemas.User{ID: 1, Role: types.UserRoleTeacher})
 			ctx = context.WithValue(ctx, httputils.QueryParamsKey, map[string]any{"role": "superuser"})
 			route.GetAllUsers(w, r.WithContext(ctx))
 		})
@@ -158,6 +162,7 @@ func TestGetAllUsers(t *testing.T) {
 	t.Run("Success with empty list", func(t *testing.T) {
 		handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			ctx := context.WithValue(r.Context(), httputils.DatabaseKey, db)
+			ctx = context.WithValue(ctx, httputils.UserKey, schemas.User{ID: 1, Role: types.UserRoleTeacher})
 			ctx = context.WithValue(ctx, httputils.QueryParamsKey, map[string]any{})
 			route.GetAllUsers(w, r.WithContext(ctx))
 		})
@@ -183,6 +188,14 @@ func TestGetAllUsers(t *testing.T) {
 		err = json.Unmarshal(bodyBytes, response)
 		require.NoError(t, err)
 		assert.Empty(t, response.Data.Items)
+	})
+
+	t.Run("Forbidden for students", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		ctx := context.WithValue(req.Context(), httputils.UserKey, schemas.User{ID: 1, Role: types.UserRoleStudent})
+		w := httptest.NewRecorder()
+		httputils.MockDatabaseMiddleware(http.HandlerFunc(route.GetAllUsers), db).ServeHTTP(w, req.WithContext(ctx))
+		assert.Equal(t, http.StatusForbidden, w.Code)
 	})
 }
 
@@ -244,6 +257,7 @@ func TestGetUserByID(t *testing.T) {
 		handler := httputils.MockDatabaseMiddleware(http.HandlerFunc(route.GetUserByID), db)
 		req := httptest.NewRequest(http.MethodGet, "/999", nil)
 		req = SetPathValue(req, "id", "999")
+		req = req.WithContext(context.WithValue(req.Context(), httputils.UserKey, schemas.User{ID: 1, Role: types.UserRoleTeacher}))
 		w := httptest.NewRecorder()
 
 		us.EXPECT().Get(gomock.Any(), int64(999)).Return(nil, errors.ErrUserNotFound).Times(1)
@@ -258,6 +272,7 @@ func TestGetUserByID(t *testing.T) {
 		handler := httputils.MockDatabaseMiddleware(http.HandlerFunc(route.GetUserByID), db)
 		req := httptest.NewRequest(http.MethodGet, "/1", nil)
 		req = SetPathValue(req, "id", "1")
+		req = req.WithContext(context.WithValue(req.Context(), httputils.UserKey, schemas.User{ID: 1, Role: types.UserRoleTeacher}))
 		w := httptest.NewRecorder()
 
 		us.EXPECT().Get(gomock.Any(), int64(1)).Return(nil, gorm.ErrInvalidDB).Times(1)
@@ -272,6 +287,7 @@ func TestGetUserByID(t *testing.T) {
 		handler := httputils.MockDatabaseMiddleware(http.HandlerFunc(route.GetUserByID), db)
 		req := httptest.NewRequest(http.MethodGet, "/1", nil)
 		req = SetPathValue(req, "id", "1")
+		req = req.WithContext(context.WithValue(req.Context(), httputils.UserKey, schemas.User{ID: 1, Role: types.UserRoleTeacher}))
 		w := httptest.NewRecorder()
 
 		expectedUser := &schemas.User{
@@ -292,6 +308,17 @@ func TestGetUserByID(t *testing.T) {
 		err := json.Unmarshal(w.Body.Bytes(), response)
 		require.NoError(t, err)
 		assert.Equal(t, expectedUser, &response.Data)
+	})
+
+	t.Run("Students can only get themselves", func(t *testing.T) {
+		us.EXPECT().Get(gomock.Any(), int64(1)).Return(&schemas.User{ID: 1}, nil).Times(1)
+		for id, want := range map[string]int{"1": http.StatusOK, "2": http.StatusForbidden} {
+			req := SetPathValue(httptest.NewRequest(http.MethodGet, "/"+id, nil), "id", id)
+			ctx := context.WithValue(req.Context(), httputils.UserKey, schemas.User{ID: 1, Role: types.UserRoleStudent})
+			w := httptest.NewRecorder()
+			httputils.MockDatabaseMiddleware(http.HandlerFunc(route.GetUserByID), db).ServeHTTP(w, req.WithContext(ctx))
+			assert.Equal(t, want, w.Code, "user %s", id)
+		}
 	})
 }
 
