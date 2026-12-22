@@ -79,7 +79,7 @@ func (u *UserRouteImpl) GetAllUsers(w http.ResponseWriter, r *http.Request) {
 
 	if httputils.GetCurrentUser(r).Role != types.UserRoleAdmin {
 		for i := range result.Items {
-			result.Items[i].Role = ""
+			result.Items[i] = result.Items[i].WithoutAdminFields()
 		}
 	}
 
@@ -134,7 +134,8 @@ func (u *UserRouteImpl) GetUserByID(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if currentUser.ID != userID && currentUser.Role != types.UserRoleAdmin {
-		user.Role = ""
+		visible := user.WithoutAdminFields()
+		user = &visible
 	}
 
 	httputils.ReturnSuccess(w, http.StatusOK, user)

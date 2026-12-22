@@ -201,7 +201,7 @@ func (acs *accessControlService) GetAssignableUsers(db database.Database, curren
 
 	assignable := make([]schemas.User, 0, len(usersModels))
 	for i := range usersModels {
-		assignable = append(assignable, *UserToSchemaWithoutRole(&usersModels[i]))
+		assignable = append(assignable, *UserToSchemaWithoutAdminFields(&usersModels[i]))
 	}
 	resp := schemas.NewPaginatedResult(assignable, params.Offset, params.Limit, total)
 	return &resp, nil

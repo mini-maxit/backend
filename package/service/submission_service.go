@@ -779,17 +779,15 @@ func (ss *submissionService) testResultsModelToSchema(testResults []models.TestR
 			executionTimeMs = &v
 		}
 		result = append(result, schemas.TestResult{
-			ID:                 testResult.ID,
-			SubmissionResultID: testResult.SubmissionResultID,
-			TestCaseID:         testResult.TestCaseID,
-			ExecutionTimeMs:    executionTimeMs,
-			PeakMemoryKB:       testResult.PeakMemoryKB,
-			Passed:             testResult.Passed,
-			Code:               testResult.StatusCode.String(),
-			ErrorMessage:       testResult.ErrorMessage,
-			StdoutURL:          ss.signedFileURL(testResult.StdoutFile.Path),
-			StderrURL:          ss.signedFileURL(testResult.StderrFile.Path),
-			DiffURL:            ss.signedFileURL(testResult.DiffFile.Path),
+			ID:              testResult.ID,
+			ExecutionTimeMs: executionTimeMs,
+			PeakMemoryKB:    testResult.PeakMemoryKB,
+			Passed:          testResult.Passed,
+			Code:            testResult.StatusCode.String(),
+			ErrorMessage:    testResult.ErrorMessage,
+			StdoutURL:       ss.signedFileURL(testResult.StdoutFile.Path),
+			StderrURL:       ss.signedFileURL(testResult.StderrFile.Path),
+			DiffURL:         ss.signedFileURL(testResult.DiffFile.Path),
 		})
 	}
 	return result
@@ -813,12 +811,10 @@ func (ss *submissionService) resultModelToSchema(result *models.SubmissionResult
 		return nil
 	}
 	return &schemas.SubmissionResult{
-		ID:           result.ID,
-		SubmissionID: result.SubmissionID,
-		Code:         result.Code.String(),
-		Message:      result.Message,
-		CreatedAt:    result.CreatedAt,
-		TestResults:  ss.testResultsModelToSchema(result.TestResults),
+		Code:        result.Code.String(),
+		Message:     result.Message,
+		CreatedAt:   result.CreatedAt,
+		TestResults: ss.testResultsModelToSchema(result.TestResults),
 	}
 }
 
@@ -829,7 +825,6 @@ func (ss *submissionService) modelToSchema(submission *models.Submission) *schem
 			ID:          submission.Contest.ID,
 			Name:        submission.Contest.Name,
 			Description: submission.Contest.Description,
-			CreatedBy:   submission.Contest.CreatedBy,
 			StartAt:     submission.Contest.StartAt,
 			EndAt:       submission.Contest.EndAt,
 		}
@@ -854,8 +849,8 @@ func (ss *submissionService) modelToSchema(submission *models.Submission) *schem
 		SubmittedAt: submission.SubmittedAt,
 		CheckedAt:   submission.CheckedAt,
 		Language:    *LanguageToSchema(&submission.Language),
-		Task:        *TaskToSchema(&submission.Task),
-		User:        *UserToSchemaWithoutRole(&submission.User),
+		Task:        *TaskToInfoSchema(&submission.Task),
+		User:        *UserToInfoSchema(&submission.User),
 		Result:      ss.resultModelToSchema(submission.Result),
 		FileURL:     fileURL,
 		Contest:     contest}

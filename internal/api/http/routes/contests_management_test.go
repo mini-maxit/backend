@@ -460,7 +460,6 @@ func TestEditContest(t *testing.T) {
 				BaseContest: schemas.BaseContest{
 					ID:          1,
 					Name:        "Updated Contest",
-					CreatedBy:   1,
 					Description: testContestDescription,
 				},
 				IsSubmissionOpen: isSubmissionOpen,

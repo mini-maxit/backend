@@ -162,11 +162,10 @@ func (cs *contestService) GetDetailed(db database.Database, currentUser *schemas
 			ID:          contestDetailed.ID,
 			Name:        contestDetailed.Name,
 			Description: contestDetailed.Description,
-			CreatedBy:   contestDetailed.CreatedBy,
 			StartAt:     contestDetailed.StartAt,
 			EndAt:       contestDetailed.EndAt,
 		},
-		Creator:          &schemas.UserInfo{ID: contestDetailed.CreatedBy, Name: contestDetailed.CreatedByName, Surname: contestDetailed.CreatedBySurname},
+		Creator:          &schemas.UserInfo{Name: contestDetailed.CreatedByName, Surname: contestDetailed.CreatedBySurname},
 		ParticipantCount: contestDetailed.ParticipantCount,
 		TaskCount:        contestDetailed.TaskCount,
 		Status:           getContestStatus(contestDetailed.StartAt, contestDetailed.EndAt),
@@ -306,7 +305,7 @@ func (cs *contestService) GetTasksForContest(db database.Database, currentUser *
 	for i, rel := range relations {
 		result[i] = schemas.ContestTask{
 			Task:             *TaskToInfoSchema(&rel.Task),
-			Creator:          *UserToInfoSchema(&rel.Task.Author),
+			Creator:          *UserToNameSchema(&rel.Task.Author),
 			StartAt:          rel.StartAt,
 			EndAt:            rel.EndAt,
 			IsSubmissionOpen: rel.IsSubmissionOpen,
@@ -350,7 +349,7 @@ func (cs *contestService) GetStartedTasksForContest(db database.Database, curren
 
 		result = append(result, schemas.ContestTask{
 			Task:             *TaskToInfoSchema(&rel.Task),
-			Creator:          *UserToInfoSchema(&rel.Task.Author),
+			Creator:          *UserToNameSchema(&rel.Task.Author),
 			StartAt:          rel.StartAt,
 			EndAt:            rel.EndAt,
 			IsSubmissionOpen: rel.IsSubmissionOpen,
@@ -411,7 +410,6 @@ func (cs *contestService) GetTaskProgressForContest(db database.Database, curren
 		result[i] = schemas.TaskWithContestStats{
 			ID:        task.ID,
 			Title:     task.Title,
-			CreatedBy: task.CreatedBy,
 			CreatedAt: task.CreatedAt,
 			UpdatedAt: task.UpdatedAt,
 			AttemptsSummary: schemas.AttemptsSummary{
@@ -658,7 +656,6 @@ func ContestWithStatsToCreatedContest(model *models.ContestWithStats) *schemas.C
 				ID:          model.ID,
 				Name:        model.Name,
 				Description: model.Description,
-				CreatedBy:   model.CreatedBy,
 				StartAt:     model.StartAt,
 				EndAt:       model.EndAt,
 			},
@@ -695,7 +692,6 @@ func ParticipantContestStatsToSchema(model *models.ParticipantContestStats) *sch
 				ID:          model.ID,
 				Name:        model.Name,
 				Description: model.Description,
-				CreatedBy:   model.CreatedBy,
 				StartAt:     model.StartAt,
 				EndAt:       model.EndAt,
 			},
@@ -864,7 +860,6 @@ func ContestToCreatedSchema(model *repository.ContestDetailed) *schemas.CreatedC
 				ID:          model.ID,
 				Name:        model.Name,
 				Description: model.Description,
-				CreatedBy:   model.CreatedBy,
 				StartAt:     model.StartAt,
 				EndAt:       model.EndAt,
 			},
@@ -935,7 +930,6 @@ func (cs *contestService) GetMyContestResults(db database.Database, currentUser 
 			ID:          contest.ID,
 			Name:        contest.Name,
 			Description: contest.Description,
-			CreatedBy:   contest.CreatedBy,
 			StartAt:     contest.StartAt,
 			EndAt:       contest.EndAt,
 		},
@@ -970,7 +964,6 @@ func ParticipantContestStatsToPastSchema(contest *models.ParticipantContestStats
 				ID:          contest.ID,
 				Name:        contest.Name,
 				Description: contest.Description,
-				CreatedBy:   contest.CreatedBy,
 				StartAt:     contest.StartAt,
 				EndAt:       contest.EndAt,
 			},
@@ -993,7 +986,6 @@ func ManagedContestToSchema(model *models.ManagedContest) *schemas.ManagedContes
 					ID:          model.ID,
 					Name:        model.Name,
 					Description: model.Description,
-					CreatedBy:   model.CreatedBy,
 					StartAt:     model.StartAt,
 					EndAt:       model.EndAt,
 				},
@@ -1191,7 +1183,7 @@ func (cs *contestService) GetContestParticipants(db database.Database, currentUs
 		}
 
 		result[i] = schemas.ContestParticipantAccess{
-			User:   *UserToSchemaWithoutRole(&user),
+			User:   *UserToSchemaWithoutAdminFields(&user),
 			Direct: source.Direct,
 			Groups: groups,
 		}
@@ -1220,7 +1212,7 @@ func (cs *contestService) GetAssignableParticipants(db database.Database, curren
 	// Convert to schemas
 	result := make([]schemas.User, len(assignableUsers))
 	for i, user := range assignableUsers {
-		result[i] = *UserToSchemaWithoutRole(&user)
+		result[i] = *UserToSchemaWithoutAdminFields(&user)
 	}
 
 	return schemas.NewPaginatedResult(result, paginationParams.Offset, paginationParams.Limit, totalCount), nil
@@ -1299,11 +1291,10 @@ func (cs *contestService) GetPublicContests(db database.Database, currentUser *s
 					ID:          c.ID,
 					Name:        c.Name,
 					Description: c.Description,
-					CreatedBy:   c.CreatedBy,
 					StartAt:     c.StartAt,
 					EndAt:       c.EndAt,
 				},
-				Creator:          &schemas.UserInfo{ID: c.CreatedBy, Name: c.CreatorName, Surname: c.CreatorSurname},
+				Creator:          &schemas.UserInfo{Name: c.CreatorName, Surname: c.CreatorSurname},
 				ParticipantCount: c.ParticipantCount,
 				TaskCount:        c.TaskCount,
 				Status:           getContestStatus(c.StartAt, c.EndAt),
@@ -1381,7 +1372,7 @@ func (cs *contestService) GetRegistrationRequests(db database.Database, currentU
 	for i := range requests {
 		result[i] = schemas.RegistrationRequest{
 			ContestID: requests[i].ContestID,
-			User:      *UserToSchemaWithoutRole(&requests[i].User),
+			User:      *UserToSchemaWithoutAdminFields(&requests[i].User),
 			CreatedAt: requests[i].CreatedAt,
 		}
 	}

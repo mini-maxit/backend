@@ -737,7 +737,7 @@ func TestGetAllForTask(t *testing.T) {
 	})
 
 	t.Run("Teacher retrieves submissions for their task", func(t *testing.T) {
-		expectedTask := &schemas.TaskDetailed{ID: 1, CreatedBy: 2}
+		expectedTask := &schemas.TaskDetailed{ID: 1}
 		expectedSubmissions := []models.Submission{
 			{ID: 1, TaskID: 1, UserID: 1, Status: types.SubmissionStatusReceived},
 			{ID: 2, TaskID: 1, UserID: 2, Status: types.SubmissionStatusEvaluated},
@@ -759,7 +759,7 @@ func TestGetAllForTask(t *testing.T) {
 	})
 
 	t.Run("Teacher tries to retrieve submissions for a task they have no access to", func(t *testing.T) {
-		expectedTask := &schemas.TaskDetailed{ID: 1, CreatedBy: 2}
+		expectedTask := &schemas.TaskDetailed{ID: 1}
 		setup.taskService.EXPECT().Get(gomock.Any(), gomock.Any(), int64(1)).Return(expectedTask, nil).Times(1)
 		setup.accessControlService.EXPECT().CanUserAccess(gomock.Any(), types.ResourceTypeTask, int64(1), gomock.Any(), types.PermissionEdit).Return(errors.ErrForbidden).Times(1)
 		paginationParams := schemas.PaginationParams{Limit: 10, Offset: 0, Sort: testSortBySubmittedAtDesc}

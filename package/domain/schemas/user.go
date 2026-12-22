@@ -12,13 +12,20 @@ type User struct {
 	Name      string         `json:"name"`
 	Surname   string         `json:"surname"`
 	Email     string         `json:"email"`
-	Role      types.UserRole `json:"role,omitempty"` // only sent to admins and to the user themself
-	CreatedAt time.Time      `json:"createdAt"`
+	Role      types.UserRole `json:"role,omitempty"`
+	CreatedAt time.Time      `json:"createdAt,omitzero"`
+}
+
+// WithoutAdminFields drops what only admins and the user themself may see.
+func (u User) WithoutAdminFields() User {
+	u.Role = ""
+	u.CreatedAt = time.Time{}
+	return u
 }
 
 // Struct to embed basic user info
 type UserInfo struct {
-	ID      int64  `json:"id"`
+	ID      int64  `json:"id,omitempty"` // left out where students can see someone else
 	Name    string `json:"name"`
 	Surname string `json:"surname"`
 }

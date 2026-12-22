@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gorilla/mux"
 	"github.com/mini-maxit/backend/internal/api/http/httputils"
@@ -225,13 +226,14 @@ func TestGetUserByID_RoleVisibility(t *testing.T) {
 		"other teacher": {schemas.User{ID: 3, Role: types.UserRoleTeacher}, false},
 	} {
 		t.Run(name, func(t *testing.T) {
-			us.EXPECT().Get(gomock.Any(), int64(2)).Return(&schemas.User{ID: 2, Role: types.UserRoleStudent}, nil).Times(1)
+			us.EXPECT().Get(gomock.Any(), int64(2)).Return(&schemas.User{ID: 2, Role: types.UserRoleStudent, CreatedAt: time.Now()}, nil).Times(1)
 			req := SetPathValue(httptest.NewRequest(http.MethodGet, "/2", nil), "id", "2")
 			req = req.WithContext(context.WithValue(req.Context(), httputils.UserKey, tc.viewer))
 			w := httptest.NewRecorder()
 			httputils.MockDatabaseMiddleware(http.HandlerFunc(route.GetUserByID), &testutils.MockDatabase{}).ServeHTTP(w, req)
 			assert.Equal(t, http.StatusOK, w.Code)
 			assert.Equal(t, tc.visible, strings.Contains(w.Body.String(), `"role"`))
+			assert.Equal(t, tc.visible, strings.Contains(w.Body.String(), `"createdAt"`))
 		})
 	}
 }
