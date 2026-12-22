@@ -2,6 +2,7 @@ package routes_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -12,11 +13,38 @@ import (
 	"github.com/mini-maxit/backend/internal/api/http/routes"
 	"github.com/mini-maxit/backend/internal/testutils"
 	"github.com/mini-maxit/backend/package/domain/schemas"
+	"github.com/mini-maxit/backend/package/domain/types"
 	mock_service "github.com/mini-maxit/backend/package/service/mocks"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 )
+
+// asRole runs the handler as a signed-in user with the given role.
+func asRole(role types.UserRole, next http.HandlerFunc) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		next(w, r.WithContext(context.WithValue(r.Context(), httputils.UserKey, schemas.User{ID: 1, Role: role})))
+	})
+}
+
+func TestLanguagesManagement_AdminOnly(t *testing.T) {
+	for _, role := range []types.UserRole{types.UserRoleStudent, types.UserRoleTeacher} {
+		for _, method := range []string{http.MethodGet, http.MethodPatch} {
+			t.Run(string(role)+" "+method, func(t *testing.T) {
+				// The service mock expects no calls.
+				route := routes.NewLanguagesManagementRoute(mock_service.NewMockLanguageService(gomock.NewController(t)))
+				handler := route.GetAllLanguages
+				if method == http.MethodPatch {
+					handler = route.ToggleLanguageVisibility
+				}
+				req := mux.SetURLVars(httptest.NewRequest(method, "/languages/3", nil), map[string]string{"id": "3"})
+				w := httptest.NewRecorder()
+				httputils.MockDatabaseMiddleware(asRole(role, handler), &testutils.MockDatabase{}).ServeHTTP(w, req)
+				assert.Equal(t, http.StatusForbidden, w.Code)
+			})
+		}
+	}
+}
 
 func TestLanguagesManagement_GetAllLanguages(t *testing.T) {
 	ctrl := gomock.NewController(t)
@@ -25,7 +53,7 @@ func TestLanguagesManagement_GetAllLanguages(t *testing.T) {
 	ls := mock_service.NewMockLanguageService(ctrl)
 	route := routes.NewLanguagesManagementRoute(ls)
 	db := &testutils.MockDatabase{}
-	handler := httputils.MockDatabaseMiddleware(http.HandlerFunc(route.GetAllLanguages), db)
+	handler := httputils.MockDatabaseMiddleware(asRole(types.UserRoleAdmin, route.GetAllLanguages), db)
 	server := httptest.NewServer(handler)
 	defer server.Close()
 
@@ -55,7 +83,7 @@ func TestLanguagesManagement_GetAllLanguages_Error(t *testing.T) {
 	ls := mock_service.NewMockLanguageService(ctrl)
 	route := routes.NewLanguagesManagementRoute(ls)
 	db := &testutils.MockDatabase{}
-	handler := httputils.MockDatabaseMiddleware(http.HandlerFunc(route.GetAllLanguages), db)
+	handler := httputils.MockDatabaseMiddleware(asRole(types.UserRoleAdmin, route.GetAllLanguages), db)
 	server := httptest.NewServer(handler)
 	defer server.Close()
 
@@ -75,7 +103,7 @@ func TestLanguagesManagement_ToggleLanguageVisibility(t *testing.T) {
 	ls := mock_service.NewMockLanguageService(ctrl)
 	route := routes.NewLanguagesManagementRoute(ls)
 	db := &testutils.MockDatabase{}
-	handler := httputils.MockDatabaseMiddleware(http.HandlerFunc(route.ToggleLanguageVisibility), db)
+	handler := httputils.MockDatabaseMiddleware(asRole(types.UserRoleAdmin, route.ToggleLanguageVisibility), db)
 
 	t.Run("Toggle valid language", func(t *testing.T) {
 		ls.EXPECT().ToggleLanguageVisibility(gomock.Any(), int64(3)).Return(nil).Times(1)
