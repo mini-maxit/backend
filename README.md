@@ -38,6 +38,18 @@ If you set `DUMP=true` in the .env file, and start application using provided de
 - Teacher user. Email=`teacher@teacher.com` Password=`teacherteacher`
 - Student user. Email=`student@student.com` Password=`studentstudent`
 
+### Test data
+
+To fill a development database with users, groups, tasks, contests and submissions, run this from the repository root:
+
+```bash
+go run ./cmd/generate-test-data -password 'Example1!'
+```
+
+It reads the same environment variables as the backend and also needs the file storage to be running. The database must be migrated, and the backend must have connected to a worker once, so that languages exist. Submissions are left pending, and a running backend sends them to the workers.
+
+Use `-help` to see how to change the amounts, for example `-students 100 -teachers 5 -contests 10`. Tasks come from `cmd/generate-test-data/fixtures`: add `<name>.zip` and a solution such as `<name>.cpp` to get more. Do not run it against production.
+
 ### Swagger docs
 In order to generate swagger documentation you need to have installed `swag` tool. You can install it using:
 
