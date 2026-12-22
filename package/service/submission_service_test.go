@@ -195,6 +195,15 @@ func TestCreateSubmissionResult(t *testing.T) {
 			queueResponse: schemas.QueueResponseMessage{},
 		},
 		{
+			name: "Late failure does not replace a result",
+			setupMocks: func(_ *mock_repository.MockSubmissionRepository, mSubmissionResRepo *mock_repository.MockSubmissionResultRepository, _ *mock_repository.MockTestCaseRepository, _ *mock_repository.MockTestRepository) {
+				mSubmissionResRepo.EXPECT().GetBySubmission(gomock.Any(), int64(1)).Return(
+					&models.SubmissionResult{ID: 4, SubmissionID: 1, Code: types.SubmissionResultCodeSuccess}, nil)
+			},
+			expectedID:    4,
+			queueResponse: schemas.QueueResponseMessage{Payload: json.RawMessage(`{"status_code":5,"message":"task failed too many times"}`)},
+		},
+		{
 			name: "Could not put test result",
 			setupMocks: func(mSubmissionRepo *mock_repository.MockSubmissionRepository, mSubmissionResRepo *mock_repository.MockSubmissionResultRepository, mIORepo *mock_repository.MockTestCaseRepository, mTestRepo *mock_repository.MockTestRepository) {
 				submissionResult := &models.SubmissionResult{ID: int64(1), SubmissionID: int64(1)}

@@ -507,6 +507,12 @@ func (ss *submissionService) CreateSubmissionResult(
 		ss.logger.Errorf("Error getting submission result: %v", err.Error())
 		return -1, err
 	}
+	// The worker reports a failure for a task it already graded when it lost the connection before confirming it.
+	if submissionResultResponse.Code == types.SubmissionResultCodeInternlError &&
+		submissionResult.Code != types.SubmissionResultCodeUnknown {
+		ss.logger.Warnf("Submission %d already has a result, ignoring: %s", submissionID, submissionResultResponse.Message)
+		return submissionResult.ID, nil
+	}
 	submissionResult.Code = submissionResultResponse.Code
 	if !submissionResult.Code.IsValid() {
 		ss.logger.Errorf("Invalid submission result code received from wokrer: %d", submissionResult.Code)
