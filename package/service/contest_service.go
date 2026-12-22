@@ -24,11 +24,11 @@ type ContestService interface {
 	Edit(db database.Database, currentUser *schemas.User, contestID int64, editInfo *schemas.EditContest) (*schemas.CreatedContest, error)
 	// Delete removes a contest
 	Delete(db database.Database, currentUser *schemas.User, contestID int64) error
-	// GetTasksForContest retrieves all contest task relations (with timing/submission flags) for a contest (for authorized users)
+	// GetTasksForContest retrieves contest task relations (with timing/submission flags) for a contest (participants only get started tasks)
 	GetTasksForContest(db database.Database, currentUser *schemas.User, contestID int64, paginationParams schemas.PaginationParams, search string) (schemas.PaginatedResult[[]schemas.ContestTask], error)
 	// GetStartedTasksForContest retrieves already-started contest tasks filtered by status (for participants and users with access_policy)
 	GetStartedTasksForContest(db database.Database, currentUser *schemas.User, contestID int64, status types.ContestStatus) ([]schemas.ContestTask, error)
-	// GetTaskProgressForContest retrieves all tasks associated with a contest with submission stats for the requesting user
+	// GetTaskProgressForContest retrieves tasks of a contest with submission stats for the requesting user (participants only get started tasks)
 	GetTaskProgressForContest(db database.Database, currentUser *schemas.User, contestID int64) ([]schemas.TaskWithContestStats, error)
 	// GetAssignableTasks retrieves all tasks NOT assigned to a contest (for authorized users)
 	GetAssignableTasks(db database.Database, currentUser *schemas.User, contestID int64, paginationParams schemas.PaginationParams, search string) (schemas.PaginatedResult[[]schemas.Task], error)
@@ -57,7 +57,7 @@ type ContestService interface {
 	// When all is true (admin only), every contest in the system is returned.
 	GetManagedContests(db database.Database, currentUser *schemas.User, all bool, paginationParams schemas.PaginationParams) (schemas.PaginatedResult[[]schemas.ManagedContest], error)
 	GetContestTask(db database.Database, currentUser *schemas.User, contestID, taskID int64) (*schemas.TaskDetailed, error)
-	// GetMyContestResults returns the results of the current user for a given contest
+	// GetMyContestResults returns the results of the current user for a given contest (participants only get started tasks)
 	GetMyContestResults(db database.Database, currentUser *schemas.User, contestID int64) (*schemas.ContestResults, error)
 	// AddGroupToContest adds a group as participant to a contest (only accessible by contest collaborators)
 	AddGroupToContest(db database.Database, currentUser *schemas.User, contestID, groupID int64) error
@@ -177,20 +177,26 @@ func (cs *contestService) GetDetailed(db database.Database, currentUser *schemas
 
 // canAccessContest reports whether the user is a contest collaborator or participant (directly or via a group).
 func (cs *contestService) canAccessContest(db database.Database, contestID int64, user *schemas.User) bool {
+	canAccess, _ := cs.contestAccess(db, contestID, user)
+	return canAccess
+}
+
+// contestAccess reports whether the user can access the contest and whether they may only see started tasks (participants).
+func (cs *contestService) contestAccess(db database.Database, contestID int64, user *schemas.User) (bool, bool) {
 	err := cs.hasContestPermission(db, contestID, user, types.PermissionEdit)
 	if err == nil {
-		return true
+		return true, false
 	}
 	if !errors.Is(err, errors.ErrForbidden) {
-		return false
+		return false, true
 	}
 
 	isParticipant, err := cs.contestRepository.IsUserParticipant(db, contestID, user.ID)
 	if err != nil {
 		cs.logger.Errorf("Error checking if user is participant: %v", err)
-		return false
+		return false, true
 	}
-	return isParticipant
+	return isParticipant, true
 }
 
 func (cs *contestService) Edit(db database.Database, currentUser *schemas.User, contestID int64, editInfo *schemas.EditContest) (*schemas.CreatedContest, error) {
@@ -289,7 +295,8 @@ func (cs *contestService) GetTasksForContest(db database.Database, currentUser *
 		return schemas.PaginatedResult[[]schemas.ContestTask]{}, err
 	}
 
-	if !cs.canAccessContest(db, contest.ID, currentUser) {
+	canAccess, startedOnly := cs.contestAccess(db, contest.ID, currentUser)
+	if !canAccess {
 		return schemas.PaginatedResult[[]schemas.ContestTask]{}, errors.ErrForbidden
 	}
 
@@ -297,7 +304,7 @@ func (cs *contestService) GetTasksForContest(db database.Database, currentUser *
 		paginationParams.Sort = "position:asc"
 	}
 
-	relations, totalCount, err := cs.contestRepository.GetContestTasksWithSettings(db, contestID, paginationParams, search)
+	relations, totalCount, err := cs.contestRepository.GetContestTasksWithSettings(db, contestID, startedOnly, paginationParams, search)
 	if err != nil {
 		return schemas.PaginatedResult[[]schemas.ContestTask]{}, err
 	}
@@ -385,12 +392,13 @@ func (cs *contestService) GetTaskProgressForContest(db database.Database, curren
 		return nil, err
 	}
 
-	if !cs.canAccessContest(db, contest.ID, currentUser) {
+	canAccess, startedOnly := cs.contestAccess(db, contest.ID, currentUser)
+	if !canAccess {
 		return nil, errors.ErrForbidden
 	}
 
 	// Fetch raw task models (repository method unchanged - does not include per-contest timing fields)
-	taskModels, err := cs.contestRepository.GetTasksForContest(db, contestID)
+	taskModels, err := cs.contestRepository.GetTasksForContest(db, contestID, startedOnly)
 	if err != nil {
 		return nil, err
 	}
@@ -889,12 +897,12 @@ func (cs *contestService) GetMyContestResults(db database.Database, currentUser 
 	}
 
 	// Check if user has access to the contest
-	if !cs.canAccessContest(db, contest.ID, currentUser) {
+	canAccess, startedOnly := cs.contestAccess(db, contest.ID, currentUser)
+	if !canAccess {
 		return nil, errors.ErrForbidden
 	}
 
-	// Get all tasks for this contest
-	tasks, err := cs.contestRepository.GetTasksForContest(db, contestID)
+	tasks, err := cs.contestRepository.GetTasksForContest(db, contestID, startedOnly)
 	if err != nil {
 		return nil, err
 	}

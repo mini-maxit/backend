@@ -1763,9 +1763,9 @@ func (mr *MockContestRepositoryMockRecorder) GetContestTask(db, contestID, taskI
 }
 
 // GetContestTasksWithSettings mocks base method.
-func (m *MockContestRepository) GetContestTasksWithSettings(db database.Database, contestID int64, pagination types.PaginationParams, search string) ([]models.ContestTask, int64, error) {
+func (m *MockContestRepository) GetContestTasksWithSettings(db database.Database, contestID int64, startedOnly bool, pagination types.PaginationParams, search string) ([]models.ContestTask, int64, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetContestTasksWithSettings", db, contestID, pagination, search)
+	ret := m.ctrl.Call(m, "GetContestTasksWithSettings", db, contestID, startedOnly, pagination, search)
 	ret0, _ := ret[0].([]models.ContestTask)
 	ret1, _ := ret[1].(int64)
 	ret2, _ := ret[2].(error)
@@ -1773,9 +1773,9 @@ func (m *MockContestRepository) GetContestTasksWithSettings(db database.Database
 }
 
 // GetContestTasksWithSettings indicates an expected call of GetContestTasksWithSettings.
-func (mr *MockContestRepositoryMockRecorder) GetContestTasksWithSettings(db, contestID, pagination, search any) *gomock.Call {
+func (mr *MockContestRepositoryMockRecorder) GetContestTasksWithSettings(db, contestID, startedOnly, pagination, search any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetContestTasksWithSettings", reflect.TypeOf((*MockContestRepository)(nil).GetContestTasksWithSettings), db, contestID, pagination, search)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetContestTasksWithSettings", reflect.TypeOf((*MockContestRepository)(nil).GetContestTasksWithSettings), db, contestID, startedOnly, pagination, search)
 }
 
 // GetContestsForUserWithStats mocks base method.
@@ -1915,18 +1915,18 @@ func (mr *MockContestRepositoryMockRecorder) GetTaskContests(db, taskID any) *go
 }
 
 // GetTasksForContest mocks base method.
-func (m *MockContestRepository) GetTasksForContest(db database.Database, contestID int64) ([]models.Task, error) {
+func (m *MockContestRepository) GetTasksForContest(db database.Database, contestID int64, startedOnly bool) ([]models.Task, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetTasksForContest", db, contestID)
+	ret := m.ctrl.Call(m, "GetTasksForContest", db, contestID, startedOnly)
 	ret0, _ := ret[0].([]models.Task)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // GetTasksForContest indicates an expected call of GetTasksForContest.
-func (mr *MockContestRepositoryMockRecorder) GetTasksForContest(db, contestID any) *gomock.Call {
+func (mr *MockContestRepositoryMockRecorder) GetTasksForContest(db, contestID, startedOnly any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetTasksForContest", reflect.TypeOf((*MockContestRepository)(nil).GetTasksForContest), db, contestID)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetTasksForContest", reflect.TypeOf((*MockContestRepository)(nil).GetTasksForContest), db, contestID, startedOnly)
 }
 
 // GetTasksForContestWithStats mocks base method.

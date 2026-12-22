@@ -142,7 +142,7 @@ func (cr *ContestRouteImpl) GetContestTasks(w http.ResponseWriter, r *http.Reque
 //
 //	@Tags			contests
 //	@Summary		Get tasks for a contest with submission statistics
-//	@Description	Get tasks associated with a specific contest including best score and attempt count for the current user
+//	@Description	Get tasks associated with a specific contest including best score and attempt count for the current user. Participants only get tasks that have started
 //
 //	@Produce		json
 //	@Param			id	path		int	true	"Contest ID"
@@ -298,7 +298,7 @@ func (cr *ContestRouteImpl) GetContestTask(w http.ResponseWriter, r *http.Reques
 //
 //	@Tags			contests
 //	@Summary		Get user's results for a contest
-//	@Description	Get results of the current user for a given contest, including attempt count, best result, and best submission ID for each task
+//	@Description	Get results of the current user for a given contest, including attempt count, best result, and best submission ID for each task. Participants only get tasks that have started
 //	@Produce		json
 //	@Param			id	path		int	true	"Contest ID"
 //	@Failure		400	{object}	httputils.APIError
