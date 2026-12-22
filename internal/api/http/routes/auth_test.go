@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gorilla/mux"
 	"github.com/mini-maxit/backend/internal/api/http/httputils"
 	"github.com/mini-maxit/backend/internal/api/http/routes"
 	"github.com/mini-maxit/backend/internal/testutils"
@@ -598,4 +599,24 @@ func TestRefreshTokenCookieSecureFlag(t *testing.T) {
 			assert.Equal(t, tc.expectedValue, refreshTokenCookie.Secure, "cookie Secure flag")
 		})
 	}
+}
+
+func TestLogout(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	route := routes.NewAuthRoute(mock_service.NewMockUserService(ctrl), mock_service.NewMockAuthService(ctrl), "/api/v1/auth/refresh", true)
+	h := newRouteHarness(func(r *mux.Router) { routes.RegisterAuthRoute(r, route) }, studentUser)
+
+	w := serve(h, http.MethodPost, "/logout", "")
+	require.Equal(t, http.StatusOK, w.Code)
+	cookies := w.Result().Cookies()
+	require.Len(t, cookies, 1)
+	c := cookies[0]
+	assert.Equal(t, "refresh_token", c.Name)
+	assert.Empty(t, c.Value)
+	assert.Negative(t, c.MaxAge, "cookie is expired")
+	assert.True(t, c.HttpOnly)
+	assert.True(t, c.Secure)
+	assert.Equal(t, "/api/v1/auth/refresh", c.Path)
+
+	assert.Equal(t, http.StatusMethodNotAllowed, serve(h, http.MethodGet, "/logout", "").Code)
 }

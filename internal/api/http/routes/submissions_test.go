@@ -600,3 +600,107 @@ func TestGetAllGroupBy(t *testing.T) {
 		assert.Equal(t, groups.Items, response.Data.Items)
 	})
 }
+
+func submissionSetup(t *testing.T) (http.Handler, *mock_service.MockSubmissionService) {
+	ctrl := gomock.NewController(t)
+	ss := mock_service.NewMockSubmissionService(ctrl)
+	route := routes.NewSubmissionRoutes(ss, mock_service.NewMockQueueService(ctrl), mock_service.NewMockTaskService(ctrl))
+	return newRouteHarness(func(r *mux.Router) { routes.RegisterSubmissionRoutes(r, route) }, studentUser), ss
+}
+
+func TestSubmissionRoutes(t *testing.T) {
+	page := &schemas.PaginatedResult[[]schemas.Submission]{}
+	runRouteCases(t, submissionSetup, []routeCase[*mock_service.MockSubmissionService]{
+		{name: "my: uses current user", method: http.MethodGet, path: pathSubmissionsMy,
+			expect: func(ss *mock_service.MockSubmissionService) {
+				ss.EXPECT().GetAllForUser(any_, int64(3), any_, any_).Return(page, nil)
+			}, status: http.StatusOK},
+		{name: "my: error", method: http.MethodGet, path: pathSubmissionsMy,
+			expect: func(ss *mock_service.MockSubmissionService) {
+				ss.EXPECT().GetAllForUser(any_, int64(3), any_, any_).Return(nil, errors.ErrPermissionDenied)
+			}, status: http.StatusForbidden},
+		{name: "my: wrong method", method: http.MethodPost, path: pathSubmissionsMy, status: http.StatusMethodNotAllowed},
+
+		{name: "for user: ok", method: http.MethodGet, path: pathSubmissionsUsers7,
+			expect: func(ss *mock_service.MockSubmissionService) {
+				ss.EXPECT().GetAllForUser(any_, int64(7), any_, any_).Return(page, nil)
+			}, status: http.StatusOK},
+		{name: "for user: student viewing someone else", method: http.MethodGet, path: pathSubmissionsUsers7,
+			expect: func(ss *mock_service.MockSubmissionService) {
+				ss.EXPECT().GetAllForUser(any_, int64(7), any_, any_).Return(nil, errors.ErrPermissionDenied)
+			}, status: http.StatusForbidden},
+		{name: "for user: bad id", method: http.MethodGet, path: "/submissions/users/x", status: http.StatusBadRequest},
+		{name: "for user: wrong method", method: http.MethodDelete, path: pathSubmissionsUsers7, status: http.StatusMethodNotAllowed},
+
+		{name: "all: groupBy needs userId", method: http.MethodGet, path: "/submissions?groupBy=task", status: http.StatusBadRequest},
+		{name: "all: bad contestId", method: http.MethodGet, path: "/submissions?contestId=x", status: http.StatusBadRequest},
+		{name: "all: grouped", method: http.MethodGet, path: "/submissions?groupBy=task&userId=3",
+			expect: func(ss *mock_service.MockSubmissionService) {
+				ss.EXPECT().GetGroups(any_, any_, int64(3), "task", nil, nil, any_).Return(&schemas.PaginatedResult[[]schemas.SubmissionGroup]{}, nil)
+			}, status: http.StatusOK},
+	})
+}
+
+func multipartBody(t *testing.T, fields map[string]string, fileField, fileName, content string) (*bytes.Buffer, string) {
+	t.Helper()
+	buf := &bytes.Buffer{}
+	mw := multipart.NewWriter(buf)
+	for k, v := range fields {
+		require.NoError(t, mw.WriteField(k, v))
+	}
+	if fileField != "" {
+		fw, err := mw.CreateFormFile(fileField, fileName)
+		require.NoError(t, err)
+		_, err = fw.Write([]byte(content))
+		require.NoError(t, err)
+	}
+	require.NoError(t, mw.Close())
+	return buf, mw.FormDataContentType()
+}
+
+func TestSubmitSolution_Validation(t *testing.T) {
+	post := func(h http.Handler, fields map[string]string, withFile bool) *httptest.ResponseRecorder {
+		file := ""
+		if withFile {
+			file = "solution"
+		}
+		body, ct := multipartBody(t, fields, file, "main.cpp", "int main(){}")
+		req := httptest.NewRequest(http.MethodPost, "/submissions/submit", body)
+		req.Header.Set("Content-Type", ct)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		return w
+	}
+
+	t.Run("missing task id", func(t *testing.T) {
+		h, _ := submissionSetup(t)
+		assert.Equal(t, http.StatusBadRequest, post(h, map[string]string{fieldLanguageID: "1"}, true).Code)
+	})
+	t.Run("missing file", func(t *testing.T) {
+		h, _ := submissionSetup(t)
+		assert.Equal(t, http.StatusBadRequest, post(h, map[string]string{fieldTaskID: "1", fieldLanguageID: "1"}, false).Code)
+	})
+	t.Run("invalid language", func(t *testing.T) {
+		h, _ := submissionSetup(t)
+		assert.Equal(t, http.StatusBadRequest, post(h, map[string]string{fieldTaskID: "1", fieldLanguageID: "x"}, true).Code)
+	})
+	t.Run("invalid contest", func(t *testing.T) {
+		h, _ := submissionSetup(t)
+		assert.Equal(t, http.StatusBadRequest, post(h, map[string]string{fieldTaskID: "1", fieldLanguageID: "1", "contestID": "x"}, true).Code)
+	})
+	t.Run("contest submission ok", func(t *testing.T) {
+		h, ss := submissionSetup(t)
+		contestID := int64(5)
+		ss.EXPECT().Submit(any_, any_, int64(1), int64(2), &contestID, any_).Return(int64(77), nil)
+		w := post(h, map[string]string{fieldTaskID: "1", fieldLanguageID: "2", "contestID": "5"}, true)
+		require.Equal(t, http.StatusOK, w.Code)
+		var body httputils.APIResponse[map[string]int64]
+		require.NoError(t, json.NewDecoder(w.Body).Decode(&body))
+		assert.Equal(t, int64(77), body.Data["submissionId"])
+	})
+	t.Run("contest closed", func(t *testing.T) {
+		h, ss := submissionSetup(t)
+		ss.EXPECT().Submit(any_, any_, int64(1), int64(2), any_, any_).Return(int64(0), errors.ErrContestSubmissionClosed)
+		assert.Equal(t, http.StatusForbidden, post(h, map[string]string{fieldTaskID: "1", fieldLanguageID: "2"}, true).Code)
+	})
+}
