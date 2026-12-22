@@ -18,7 +18,7 @@ type Submission struct {
 	FileID        int64                  `gorm:"not null; foreignKey:FileID"`
 	Status        types.SubmissionStatus `gorm:"type:submission_status;not null"`
 	ContestID     *int64                 `gorm:"default:null"`
-	StatusMessage string                 `gorm:"type:varchar(255);default:null"`
+	StatusMessage string                 `gorm:"type:text;default:null"`
 	SubmittedAt   time.Time              `gorm:"type:timestamp;autoCreateTime"`
 	CheckedAt     time.Time              `gorm:"type:timestamp;default:null"`
 
@@ -34,7 +34,7 @@ type SubmissionResult struct {
 	ID           int64                      `gorm:"primaryKey;autoIncrement"`
 	SubmissionID int64                      `gorm:"not null"`
 	Code         types.SubmissionResultCode `gorm:"not null"`
-	Message      string                     `gorm:"type:varchar(255);not null"`
+	Message      string                     `gorm:"type:text;not null"`
 	CreatedAt    time.Time                  `gorm:"autoCreateTime"`
 	Submission   Submission                 `gorm:"foreignKey:SubmissionID;references:ID"`
 	TestResults  []TestResult               `gorm:"foreignKey:SubmissionResultID;references:ID"`

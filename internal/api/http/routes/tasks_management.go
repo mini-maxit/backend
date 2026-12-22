@@ -2,6 +2,7 @@ package routes
 
 import (
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 
@@ -86,6 +87,7 @@ func (tr *tasksManagementRoute) UploadTask(w http.ResponseWriter, r *http.Reques
 		httputils.ReturnError(w, http.StatusInternalServerError, "File upload service temporarily unavailable")
 		return
 	}
+	defer os.Remove(filePath)
 
 	// Create a multipart writer for the HTTP request to FileStorage service
 	currentUser := httputils.GetCurrentUser(r)
@@ -187,6 +189,7 @@ func (tr *tasksManagementRoute) EditTask(w http.ResponseWriter, r *http.Request)
 		httputils.ReturnError(w, http.StatusInternalServerError, "File upload service temporarily unavailable")
 		return
 	}
+	defer os.Remove(filePath)
 
 	// Process and upload
 	if err := tr.taskService.ProcessAndUpload(db, currentUser, taskID, filePath); err != nil {

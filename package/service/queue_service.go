@@ -18,6 +18,7 @@ import (
 	"github.com/mini-maxit/backend/package/repository"
 	"github.com/mini-maxit/backend/package/utils"
 	"go.uber.org/zap"
+	"gorm.io/gorm"
 )
 
 const (
@@ -60,6 +61,7 @@ type queueService struct {
 	queueClient       queue.Publisher
 	queueName         string
 	responseQueueName string
+	retryMux          sync.Mutex // one retry of pending submissions at a time, or a submission could be queued twice
 
 	statusMux        *sync.Mutex
 	statusCond       *sync.Cond
@@ -150,6 +152,10 @@ func (qs *queueService) PublishSubmission(db database.Database, submissionID int
 	var contestTask *models.ContestTask
 	if submission.ContestID != nil {
 		contestTask, err = qs.contestRepository.GetContestTask(db, *submission.ContestID, submission.TaskID)
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			qs.logger.Infof("Dropping submission %d: its task was removed from the contest", submissionID)
+			return qs.submissionRepository.MarkFailed(db, submissionID, "The task was removed from the contest")
+		}
 		if err != nil {
 			qs.logger.Errorf("Error getting contest task: %v", err)
 			return err
@@ -309,6 +315,9 @@ func (qs *queueService) StatusMux() *sync.Mutex {
 }
 
 func (qs *queueService) RetryPendingSubmissions(db database.Database) error {
+	qs.retryMux.Lock()
+	defer qs.retryMux.Unlock()
+
 	if !qs.queueClient.IsConnected() {
 		qs.logger.Debug("Queue not connected - skipping retry of pending submissions")
 		return errors.ErrQueueNotConnected

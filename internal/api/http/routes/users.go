@@ -37,7 +37,7 @@ type UserRouteImpl struct {
 //
 //	@Tags			user
 //	@Summary		Get all users
-//	@Description	Get all users
+//	@Description	Get all users. Teachers and admins only.
 //	@Produce		json
 //	@Param			limit	query		int		false	"Limit"
 //	@Param			offset	query		int		false	"Offset"
@@ -47,6 +47,7 @@ type UserRouteImpl struct {
 //	@Param			deleted	query		bool	false	"List only soft-deleted users"
 //	@Success		200		{object}	httputils.APIResponse[schemas.PaginatedResult[[]schemas.User]]
 //	@Failure		400		{object}	httputils.APIError
+//	@Failure		403		{object}	httputils.APIError
 //	@Failure		405		{object}	httputils.APIError
 //	@Failure		500		{object}	httputils.APIError
 //	@Router			/users [get]
@@ -57,6 +58,10 @@ func (u *UserRouteImpl) GetAllUsers(w http.ResponseWriter, r *http.Request) {
 	}
 
 	db := httputils.GetDatabase(r)
+	if err := utils.ValidateRoleAccess(httputils.GetCurrentUser(r).Role, []types.UserRole{types.UserRoleTeacher, types.UserRoleAdmin}); err != nil {
+		httputils.HandleServiceError(w, err, db, u.logger)
+		return
+	}
 	queryParams := r.Context().Value(httputils.QueryParamsKey).(map[string]any)
 	paginationParams := httputils.ExtractPaginationParams(queryParams)
 	search, _ := queryParams["search"].(string)
@@ -79,11 +84,12 @@ func (u *UserRouteImpl) GetAllUsers(w http.ResponseWriter, r *http.Request) {
 //
 //	@Tags			user
 //	@Summary		Get user by ID
-//	@Description	Get user by ID
+//	@Description	Get user by ID. Teachers and admins can get anyone, students only themselves.
 //	@Produce		json
 //	@Param			id	path		int	true	"User ID"
 //	@Success		200	{object}	httputils.APIResponse[schemas.User]
 //	@Failure		400	{object}	httputils.APIError
+//	@Failure		403	{object}	httputils.APIError
 //	@Failure		404	{object}	httputils.APIError
 //	@Failure		405	{object}	httputils.APIError
 //	@Failure		500	{object}	httputils.APIError
@@ -108,6 +114,13 @@ func (u *UserRouteImpl) GetUserByID(w http.ResponseWriter, r *http.Request) {
 	}
 
 	db := httputils.GetDatabase(r)
+	currentUser := httputils.GetCurrentUser(r)
+	if currentUser.ID != userID {
+		if err := utils.ValidateRoleAccess(currentUser.Role, []types.UserRole{types.UserRoleTeacher, types.UserRoleAdmin}); err != nil {
+			httputils.HandleServiceError(w, err, db, u.logger)
+			return
+		}
+	}
 	user, err := u.userService.Get(db, userID)
 	if err != nil {
 		httputils.HandleServiceError(w, err, db, u.logger)

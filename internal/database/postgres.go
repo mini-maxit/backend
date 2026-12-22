@@ -89,6 +89,12 @@ func (p *PostgresDB) Commit() error {
 	return nil
 }
 
+func (p *PostgresDB) Transaction(fn func(Database) error) error {
+	return p.db.Transaction(func(tx *gorm.DB) error {
+		return fn(&PostgresDB{db: p.db, tx: tx, logger: p.logger})
+	})
+}
+
 func (p *PostgresDB) GetInstance() *gorm.DB {
 	if p.tx != nil {
 		return p.tx

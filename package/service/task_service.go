@@ -292,6 +292,20 @@ func (ts *taskService) ProcessAndUpload(db database.Database, currentUser *schem
 		return fmt.Errorf("failed to update task with description file: %w", err)
 	}
 
+	// The new archive replaces the old test cases. A test that keeps its number keeps its limits.
+	oldTestCases, err := ts.testCaseRepository.GetByTask(db, taskID)
+	if err != nil {
+		return fmt.Errorf("failed to get current test cases: %w", err)
+	}
+	limits := make(map[int]models.TestCase, len(oldTestCases))
+	for _, testCase := range oldTestCases {
+		limits[testCase.Order] = testCase
+	}
+	err = ts.testCaseRepository.DeleteAll(db, taskID)
+	if err != nil {
+		return fmt.Errorf("failed to replace test cases: %w", err)
+	}
+
 	for i := range uploadedTaskFiles.InputFiles {
 		input := uploadedTaskFiles.InputFiles[i]
 		output := uploadedTaskFiles.OutputFiles[i]
@@ -316,14 +330,18 @@ func (ts *taskService) ProcessAndUpload(db database.Database, currentUser *schem
 		if err != nil {
 			return fmt.Errorf("failed to save output file: %w", err)
 		}
-		err = ts.testCaseRepository.Create(db, &models.TestCase{
+		testCase := &models.TestCase{
 			TaskID:        taskID,
 			InputFileID:   inputFile.ID,
 			OutputFileID:  outputFile.ID,
 			Order:         i + 1,
 			TimeLimitMs:   1000,  // Hardcode for now
 			MemoryLimitKB: 20000, // Hardcode for now
-		})
+		}
+		if old, ok := limits[testCase.Order]; ok {
+			testCase.TimeLimitMs, testCase.MemoryLimitKB = old.TimeLimitMs, old.MemoryLimitKB
+		}
+		err = ts.testCaseRepository.Create(db, testCase)
 		if err != nil {
 			return fmt.Errorf("failed to save input output: %w", err)
 		}
@@ -443,7 +461,7 @@ func (ts *taskService) GetMyLiveTasks(
 		}
 
 		for _, task := range tasks {
-			taskWithAttempts, err := ts.enrichTaskWithAttempts(db, &task, currentUser.ID)
+			taskWithAttempts, err := ts.enrichTaskWithAttempts(db, contestID, &task, currentUser.ID)
 			if err != nil {
 				ts.logger.Errorf("Error enriching task with attempts: %v", err.Error())
 				continue
@@ -459,11 +477,12 @@ func (ts *taskService) GetMyLiveTasks(
 
 func (ts *taskService) enrichTaskWithAttempts(
 	db database.Database,
+	contestID int64,
 	task *models.Task,
 	userID int64,
 ) (*schemas.TaskWithAttempts, error) {
 	// Get attempt count
-	attemptCount, err := ts.submissionRepository.GetAttemptCountForTaskByUser(db, task.ID, userID)
+	attemptCount, err := ts.submissionRepository.GetAttemptCountForTaskByUser(db, contestID, task.ID, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -471,7 +490,7 @@ func (ts *taskService) enrichTaskWithAttempts(
 	// Get best score if there are attempts
 	var bestScore float64
 	if attemptCount > 0 {
-		bestScore, err = ts.submissionRepository.GetBestScoreForTaskByUser(db, task.ID, userID)
+		bestScore, err = ts.submissionRepository.GetBestScoreForTaskByUser(db, contestID, task.ID, userID)
 		if err != nil {
 			return nil, err
 		}

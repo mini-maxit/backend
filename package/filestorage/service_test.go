@@ -6,8 +6,10 @@ import (
 	"archive/zip"
 	"compress/gzip"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/mini-maxit/backend/package/utils"
@@ -579,11 +581,96 @@ func TestUploadTask_EndToEnd_WithFakeDecompressor(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, files)
 
-	assert.Equal(t, "task/123/description.pdf", files.DescriptionFile.Path)
 	require.Len(t, files.InputFiles, 1)
 	require.Len(t, files.OutputFiles, 1)
-	assert.Equal(t, "task/123/input/1.txt", files.InputFiles[0].Path)
-	assert.Equal(t, "task/123/output/1.txt", files.OutputFiles[0].Path)
+	folder := filepath.Dir(files.DescriptionFile.Path)
+	assert.Equal(t, "task/123", filepath.Dir(folder))
+	assert.Equal(t, folder+"/input/1.txt", files.InputFiles[0].Path)
+	assert.Equal(t, folder+"/output/1.txt", files.OutputFiles[0].Path)
+}
+
+func TestUploadTask_ReuploadUsesNewPaths(t *testing.T) {
+	svc := NewTestableFileStorageService(nil, nil, "maxit")
+	svc.logger = utils.NewNamedLogger("file-storage-test")
+	svc.storage = &fakeStorage{}
+	svc.decompressor = &decompressor{}
+	archive := zipWith(t, map[string]string{"description.pdf": "pdf", "input/1.in": "a", "output/1.out": "b"})
+
+	first, err := svc.UploadTask(1, archive)
+	require.NoError(t, err)
+	second, err := svc.UploadTask(1, archive)
+	require.NoError(t, err)
+	assert.NotEqual(t, first.InputFiles[0].Path, second.InputFiles[0].Path)
+}
+
+func TestTenTestsAreAcceptedInNumericOrder(t *testing.T) {
+	files := map[string]string{"description.pdf": "pdf"}
+	for i := 1; i <= 12; i++ {
+		files[fmt.Sprintf("input/%d.in", i)] = "x"
+		files[fmt.Sprintf("output/%d.out", i)] = "x"
+	}
+	archive := zipWith(t, files)
+
+	svc, err := NewFileStorageService("http://127.0.0.1:1", "http://127.0.0.1:1", 60)
+	require.NoError(t, err)
+	require.NoError(t, svc.ValidateArchiveStructure(archive))
+
+	testable := NewTestableFileStorageService(nil, nil, "maxit")
+	testable.logger = utils.NewNamedLogger("file-storage-test")
+	testable.storage = &fakeStorage{}
+	testable.decompressor = &decompressor{}
+	uploaded, err := testable.UploadTask(1, archive)
+	require.NoError(t, err)
+	for i, file := range uploaded.InputFiles {
+		assert.Equal(t, fmt.Sprintf("%d.in", i+1), file.Filename)
+	}
+}
+
+func TestDecompressArchive_RejectsUnsafeArchives(t *testing.T) {
+	tarGz := filepath.Join(t.TempDir(), "a.tar.gz")
+	f, err := os.Create(tarGz)
+	require.NoError(t, err)
+	gz := gzip.NewWriter(f)
+	tw := tar.NewWriter(gz)
+	require.NoError(t, tw.WriteHeader(&tar.Header{Name: "../escaped.txt", Mode: 0600, Size: 1, Typeflag: tar.TypeReg}))
+	_, err = tw.Write([]byte("x"))
+	require.NoError(t, err)
+	require.NoError(t, errors.Join(tw.Close(), gz.Close(), f.Close()))
+
+	for _, archive := range []string{tarGz, zipWith(t, map[string]string{"../escaped.txt": "x"})} {
+		temp := t.TempDir()
+		t.Setenv("TMPDIR", temp)
+		_, err := (&decompressor{}).DecompressArchive(archive, "unpack")
+		require.ErrorContains(t, err, "outside the archive")
+		left, err := os.ReadDir(temp)
+		require.NoError(t, err)
+		assert.Empty(t, left, "nothing may be left on disk")
+	}
+}
+
+func TestWriteFile_StopsAtSizeLimit(t *testing.T) {
+	remaining := int64(10)
+	path := filepath.Join(t.TempDir(), "f")
+	require.NoError(t, writeFile(path, strings.NewReader("12345"), &remaining))
+	require.NoError(t, writeFile(path, strings.NewReader("12345"), &remaining))
+	require.Error(t, writeFile(path, strings.NewReader("1"), &remaining))
+}
+
+// zipWith creates a zip archive with the given files.
+func zipWith(t *testing.T, files map[string]string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "archive.zip")
+	f, err := os.Create(path)
+	require.NoError(t, err)
+	zw := zip.NewWriter(f)
+	for name, content := range files {
+		w, err := zw.Create(name)
+		require.NoError(t, err)
+		_, err = w.Write([]byte(content))
+		require.NoError(t, err)
+	}
+	require.NoError(t, errors.Join(zw.Close(), f.Close()))
+	return path
 }
 
 func createTestZipArchiveWithDirs(t *testing.T) string {

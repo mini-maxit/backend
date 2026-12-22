@@ -571,7 +571,7 @@ func (cr *contestRepository) GetContestsForUserWithStats(db database.Database, u
 		Joins(fmt.Sprintf(`LEFT JOIN (
 			SELECT ct.contest_id, COUNT(tc.id) AS test_count
 			FROM %s ct
-			JOIN %s tc ON tc.task_id = ct.task_id
+			JOIN %s tc ON tc.task_id = ct.task_id AND tc.deleted_at IS NULL
 			GROUP BY ct.contest_id
 		) AS contest_test_count ON contests.id = contest_test_count.contest_id`,
 			database.ResolveTableName(tx, &models.ContestTask{}),
@@ -580,7 +580,7 @@ func (cr *contestRepository) GetContestsForUserWithStats(db database.Database, u
 		Joins(fmt.Sprintf(`LEFT JOIN (
 			SELECT ct.contest_id, COUNT(DISTINCT ct.task_id) AS count
 			FROM %s ct
-			INNER JOIN %s s ON s.task_id = ct.task_id AND s.user_id = ? AND s.status = '%s'
+			INNER JOIN %s s ON s.contest_id = ct.contest_id AND s.task_id = ct.task_id AND s.user_id = ? AND s.status = '%s'
 			INNER JOIN %s sr ON sr.submission_id = s.id
 			INNER JOIN (
 				SELECT submission_result_id,
@@ -600,16 +600,20 @@ func (cr *contestRepository) GetContestsForUserWithStats(db database.Database, u
 		// Best evaluated submission per task (highest passed tests; tie -> latest submitted_at)
 		Joins(fmt.Sprintf(`LEFT JOIN (
 			SELECT ct.contest_id,
-				   SUM(best.passed_tests) AS solved_test_count
+				   -- a newer upload may have fewer tests than the one the submission passed
+				   SUM(LEAST(best.passed_tests, (
+					   SELECT COUNT(*) FROM %s tc WHERE tc.task_id = ct.task_id AND tc.deleted_at IS NULL
+				   ))) AS solved_test_count
 			FROM %s ct
 			JOIN (
-				SELECT s.task_id,
+				SELECT s.contest_id,
+					   s.task_id,
 					   sr.id AS submission_result_id,
 					   COUNT(tr.id) AS total_tests,
 					   COUNT(CASE WHEN tr.passed = true THEN 1 END) AS passed_tests,
 					   s.submitted_at,
 					   ROW_NUMBER() OVER (
-						   PARTITION BY s.task_id
+						   PARTITION BY s.contest_id, s.task_id
 						   ORDER BY COUNT(CASE WHEN tr.passed = true THEN 1 END) DESC,
 									s.submitted_at DESC
 					   ) AS rn
@@ -617,10 +621,11 @@ func (cr *contestRepository) GetContestsForUserWithStats(db database.Database, u
 				JOIN %s sr ON sr.submission_id = s.id
 				LEFT JOIN %s tr ON tr.submission_result_id = sr.id
 				WHERE s.user_id = ? AND s.status = '%s'
-				GROUP BY s.task_id, sr.id, s.submitted_at
-			) best ON best.task_id = ct.task_id AND best.rn = 1
+				GROUP BY s.contest_id, s.task_id, sr.id, s.submitted_at
+			) best ON best.contest_id = ct.contest_id AND best.task_id = ct.task_id AND best.rn = 1
 			GROUP BY ct.contest_id
 		) AS user_best_solved_tests ON contests.id = user_best_solved_tests.contest_id`,
+			database.ResolveTableName(tx, &models.TestCase{}),
 			database.ResolveTableName(tx, &models.ContestTask{}),
 			database.ResolveTableName(tx, &models.Submission{}),
 			database.ResolveTableName(tx, &models.SubmissionResult{}),

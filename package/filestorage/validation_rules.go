@@ -1,11 +1,13 @@
 package filestorage
 
 import (
+	"cmp"
 	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/mini-maxit/backend/package/utils"
 )
@@ -180,6 +182,7 @@ func (r *DirectoryFilesRule) Validate(ctx ValidationContext) error {
 		}
 	}
 
+	sortByTestNumber(dirEntries, os.DirEntry.Name)
 	for i, file := range dirEntries {
 		if file.IsDir() {
 			context := map[string]interface{}{
@@ -210,6 +213,17 @@ func (r *DirectoryFilesRule) Validate(ctx ValidationContext) error {
 	}
 
 	return nil
+}
+
+// sortByTestNumber sorts test files by the number in their name, so that 10.in comes after 9.in.
+func sortByTestNumber[T any](files []T, name func(T) string) {
+	number := func(file T) int {
+		n, _ := strconv.Atoi(strings.TrimSuffix(name(file), filepath.Ext(name(file))))
+		return n
+	}
+	slices.SortFunc(files, func(a, b T) int {
+		return cmp.Or(cmp.Compare(number(a), number(b)), strings.Compare(name(a), name(b)))
+	})
 }
 
 func (r *DirectoryFilesRule) validateFileExtension(fileName string) error {
