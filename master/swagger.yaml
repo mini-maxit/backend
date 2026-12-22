@@ -4385,7 +4385,7 @@ paths:
       - tasks
   /users:
     get:
-      description: Get all users
+      description: Get all users. Teachers and admins only.
       parameters:
       - description: Limit
         in: query
@@ -4420,6 +4420,10 @@ paths:
             $ref: '#/definitions/httputils.APIResponse-schemas_PaginatedResult-array_schemas_User'
         "400":
           description: Bad Request
+          schema:
+            $ref: '#/definitions/httputils.APIError'
+        "403":
+          description: Forbidden
           schema:
             $ref: '#/definitions/httputils.APIError'
         "405":
@@ -4469,7 +4473,8 @@ paths:
       tags:
       - user
     get:
-      description: Get user by ID
+      description: Get user by ID. Teachers and admins can get anyone, students only
+        themselves.
       parameters:
       - description: User ID
         in: path
@@ -4485,6 +4490,10 @@ paths:
             $ref: '#/definitions/httputils.APIResponse-schemas_User'
         "400":
           description: Bad Request
+          schema:
+            $ref: '#/definitions/httputils.APIError'
+        "403":
+          description: Forbidden
           schema:
             $ref: '#/definitions/httputils.APIError'
         "404":
