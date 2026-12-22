@@ -60,6 +60,7 @@ type queueService struct {
 	queueClient       queue.Publisher
 	queueName         string
 	responseQueueName string
+	retryMux          sync.Mutex // one retry of pending submissions at a time, or a submission could be queued twice
 
 	statusMux        *sync.Mutex
 	statusCond       *sync.Cond
@@ -309,6 +310,9 @@ func (qs *queueService) StatusMux() *sync.Mutex {
 }
 
 func (qs *queueService) RetryPendingSubmissions(db database.Database) error {
+	qs.retryMux.Lock()
+	defer qs.retryMux.Unlock()
+
 	if !qs.queueClient.IsConnected() {
 		qs.logger.Debug("Queue not connected - skipping retry of pending submissions")
 		return errors.ErrQueueNotConnected

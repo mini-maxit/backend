@@ -82,6 +82,8 @@ func TestReplacedTestCases(t *testing.T) {
 	old := addTestCases(t, db, 3)
 	submissionID, resultID := addSubmission(t, db, 3, 1, old, true)
 
+	require.NoError(t, repository.NewSubmissionRepository().MarkEvaluated(db, submissionID))
+
 	require.NoError(t, testCases.DeleteAll(db, 5))
 	current := addTestCases(t, db, 2)
 	require.Len(t, current, 2, "only the new upload counts")
@@ -93,6 +95,9 @@ func TestReplacedTestCases(t *testing.T) {
 	require.NoError(t, err)
 	for _, contest := range contests {
 		assert.EqualValues(t, 2, contest.TestCount)
+		if contest.ID == 3 {
+			assert.EqualValues(t, 2, contest.SolvedTestCount, "3 old tests passed, but only 2 exist now")
+		}
 	}
 
 	// The older submission still belongs to the old test cases, in order, also after rows were rewritten.
