@@ -146,15 +146,12 @@ func TestQueueService_PublishSubmission_TaskRemovedFromContest(t *testing.T) {
 	contestID := int64(7)
 	f := newQueueFixture(t, true)
 	f.sr.EXPECT().Get(db, int64(1)).Return(&models.Submission{ID: 1, TaskID: 2, ContestID: &contestID}, nil)
-	f.srr.EXPECT().Get(db, int64(1)).Return(&models.SubmissionResult{
-		ID:          1,
-		TestResults: []models.TestResult{{TestCase: models.TestCase{Order: 1, TimeLimitMs: 1000, MemoryLimitKB: 20000}}},
-	}, nil)
+	f.srr.EXPECT().Get(db, int64(1)).Return(&models.SubmissionResult{ID: 1}, nil)
 	f.cr.EXPECT().GetContestTask(db, contestID, int64(2)).Return(nil, gorm.ErrRecordNotFound)
-	f.sr.EXPECT().MarkProcessing(db, int64(1)).Return(nil)
+	f.sr.EXPECT().MarkFailed(db, int64(1), "The task was removed from the contest").Return(nil)
 
 	require.NoError(t, f.qs.PublishSubmission(db, 1, 1))
-	assert.Contains(t, string(f.pub.body), `"time_limit_ms":1000`)
+	assert.False(t, f.pub.publishCalled)
 }
 
 func TestWorkerService_RoleChecks(t *testing.T) {
