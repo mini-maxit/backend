@@ -24,6 +24,8 @@ type TaskRepository interface {
 	GetAllForCollaborator(db database.Database, userID int64, all bool, pagination types.PaginationParams) ([]models.ManagedTask, int64, error)
 	// Get returns a task by its ID.
 	Get(db database.Database, taskID int64) (*models.Task, error)
+	// SetLanguages replaces the languages accepted for a task. It returns gorm.ErrRecordNotFound if a language does not exist.
+	SetLanguages(db database.Database, taskID int64, languageIDs []int64) error
 	// GetByTitle returns a task by its title.
 	GetByTitle(db database.Database, title string) (*models.Task, error)
 	// GetLiveAssignedTasksGroupedByContest returns live assigned tasks grouped by contest for a user.
@@ -56,7 +58,7 @@ func (tr *taskRepository) GetByTitle(db database.Database, title string) (*model
 func (tr *taskRepository) Get(db database.Database, taskID int64) (*models.Task, error) {
 	tx := db.GetInstance()
 	task := &models.Task{}
-	err := tx.Preload("Author").Preload("DescriptionFile").Model(&models.Task{}).Where(
+	err := tx.Preload("Author").Preload("DescriptionFile").Preload("Languages").Model(&models.Task{}).Where(
 		"id = ? AND deleted_at IS NULL",
 		taskID,
 	).First(task).Error
@@ -174,6 +176,20 @@ func (tr *taskRepository) Edit(db database.Database, taskID int64, updates map[s
 		return err
 	}
 	return nil
+}
+
+func (tr *taskRepository) SetLanguages(db database.Database, taskID int64, languageIDs []int64) error {
+	tx := db.GetInstance()
+	languages := make([]models.LanguageConfig, 0, len(languageIDs))
+	for _, id := range languageIDs {
+		var language models.LanguageConfig
+		if err := tx.First(&language, id).Error; err != nil {
+			return err
+		}
+		languages = append(languages, language)
+	}
+	// Omit: only write the join table, not the languages themselves.
+	return tx.Model(&models.Task{ID: taskID}).Omit("Languages.*").Association("Languages").Replace(languages)
 }
 
 func (tr *taskRepository) Delete(db database.Database, taskID int64) error {

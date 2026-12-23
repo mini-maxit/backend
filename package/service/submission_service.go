@@ -578,10 +578,13 @@ func (ss *submissionService) Submit(
 	contestID *int64, // null means no contest
 	submissionFilePath string,
 ) (int64, error) {
-	_, err := ss.taskService.Get(db, user, taskID)
+	task, err := ss.taskService.Get(db, user, taskID)
 	if err != nil {
 		ss.logger.Errorf("Error getting task: %v", err.Error())
 		return -1, err
+	}
+	if len(task.Languages) > 0 && !slices.ContainsFunc(task.Languages, func(l schemas.LanguageConfig) bool { return l.ID == languageID }) {
+		return -1, errors.ErrInvalidLanguage
 	}
 	if contestID != nil {
 		// Validate contest submission (checks contest status, task in contest, user participation, submission windows, etc.)

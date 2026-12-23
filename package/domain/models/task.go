@@ -12,6 +12,8 @@ type Task struct {
 
 	Author          User `gorm:"foreignKey:CreatedBy; references:ID"`
 	DescriptionFile File `gorm:"foreignKey:DescriptionFileID; references:ID"`
+	// Languages a solution may be written in. Empty means every language is accepted.
+	Languages []LanguageConfig `gorm:"many2many:task_languages"`
 }
 
 // ManagedTask is a task together with the current user's permission on it.

@@ -1,4 +1,4 @@
-h1:rR5PyHz6Xfd5GprQX1WFP9EhHwwIRoTDQjcWs2idfMM=
+h1:GoPrYAbEuVx+YElJ1zd1YqBOrkenxzIh8koWd9RrV0g=
 20251114101805.sql h1:a34wUh+lYQSRtAdXgd22cfiOmQv8D91NjUKtFLutADY=
 20251116172441.sql h1:VGsZ71IXPcgDmePV9yX7dNvJse/+gGlEnfwzNYN9XW8=
 20251122121947.sql h1:15bweMviOE/t8TCAZlXEnbttuOp4SaBgYa+BzLB0pjg=
@@ -12,3 +12,4 @@ h1:rR5PyHz6Xfd5GprQX1WFP9EhHwwIRoTDQjcWs2idfMM=
 20261119110000_contest_task_limits.sql h1:xvcPcY/yp3zpEsg693eYauMswzjP6mTGyINhtzH+Iqc=
 20261127024215_access_control_one_owner.sql h1:zEg3iPeFz2CFn/E0yCFp176+Vv/XTIBuXoVphtLuxsQ=
 20261222130507_replaced_test_cases_long_messages.sql h1:XsVZ6vMaweeh2c6PSAPsLipXfi7yG9LqwcrKHPIF/Wk=
+20261222150310_task_languages.sql h1:seYprxYMX/zfXUtm7YhI5Kco3C16wvkXwb8OMKxj1s8=

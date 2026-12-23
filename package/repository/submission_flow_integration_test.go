@@ -17,6 +17,7 @@ import (
 	"github.com/mini-maxit/backend/package/repository"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 // testDB connects to an empty, migrated database on localhost:TEST_DB_PORT (user postgres, password and name "audit").
@@ -217,4 +218,28 @@ func TestTransactionRollsBack(t *testing.T) {
 	sqlDB, err := db.DB().DB()
 	require.NoError(t, err)
 	assert.Zero(t, sqlDB.Stats().InUse, "no connection may stay in an open transaction")
+}
+
+func TestTaskLanguages(t *testing.T) {
+	db := testDB(t)
+	exec(t, db, `INSERT INTO maxit.language_configs(id,type,version,file_extension) VALUES (2,'PYTHON','3','.py')`)
+	repo := repository.NewTaskRepository()
+	languageIDs := func() []int64 {
+		task, err := repo.Get(db, 5)
+		require.NoError(t, err)
+		ids := []int64{}
+		for _, language := range task.Languages {
+			ids = append(ids, language.ID)
+		}
+		return ids
+	}
+	assert.Empty(t, languageIDs())
+	require.NoError(t, repo.SetLanguages(db, 5, []int64{1, 2, 2}))
+	assert.ElementsMatch(t, []int64{1, 2}, languageIDs())
+	require.NoError(t, repo.SetLanguages(db, 5, []int64{2}))
+	assert.Equal(t, []int64{2}, languageIDs())
+	require.ErrorIs(t, repo.SetLanguages(db, 5, []int64{1, 99}), gorm.ErrRecordNotFound)
+	assert.Equal(t, []int64{2}, languageIDs(), "a failed change keeps the old languages")
+	require.NoError(t, repo.SetLanguages(db, 5, []int64{}))
+	assert.Empty(t, languageIDs())
 }

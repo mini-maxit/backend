@@ -144,6 +144,10 @@ func (ts *taskService) Get(db database.Database, currentUser *schemas.User, task
 		CreatedBy:      task.CreatedBy,
 		Creator:        *UserToInfoSchema(&task.Author),
 		CreatedAt:      task.CreatedAt,
+		Languages:      make([]schemas.LanguageConfig, len(task.Languages)),
+	}
+	for i := range task.Languages {
+		result.Languages[i] = *LanguageToSchema(&task.Languages[i])
 	}
 
 	return result, nil
@@ -233,6 +237,17 @@ func (ts *taskService) Edit(db database.Database, currentUser *schemas.User, tas
 	err := ts.hasTaskPermission(db, taskID, currentUser, types.PermissionEdit)
 	if err != nil {
 		return err
+	}
+
+	if updateInfo.LanguageIDs != nil {
+		err = ts.taskRepository.SetLanguages(db, taskID, *updateInfo.LanguageIDs)
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return errors.ErrInvalidLanguage
+		}
+		if err != nil {
+			ts.logger.Errorf("Error setting task languages: %v", err.Error())
+			return err
+		}
 	}
 
 	updates := map[string]interface{}{}
