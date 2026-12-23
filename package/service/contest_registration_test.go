@@ -43,7 +43,7 @@ func TestContestService_GetDetailed_PublicContestVisibleToEveryone(t *testing.T)
 	cs, cr, _ := newRegistrationTestService(t)
 	db := &testutils.MockDatabase{}
 	student := &schemas.User{ID: 1, Role: types.UserRoleStudent}
-	contest := &repository.ContestDetailed{Contest: models.Contest{ID: 10, Name: testContestName, IsPublic: true}}
+	contest := &repository.ContestDetailed{Contest: models.Contest{ID: 10, Name: testContestName, IsPublic: true, CreatedBy: 9}, CreatedByName: testCreatorName}
 
 	// No access-control or participant lookups: public contests are viewable by anyone.
 	cr.EXPECT().GetDetailed(db, int64(10)).Return(contest, nil)
@@ -52,6 +52,7 @@ func TestContestService_GetDetailed_PublicContestVisibleToEveryone(t *testing.T)
 
 	require.NoError(t, err)
 	assert.Equal(t, int64(10), result.ID)
+	assert.Equal(t, &schemas.UserInfo{Name: testCreatorName}, result.Creator, "creator ID stays private")
 }
 
 func TestContestService_GetPublicContests_RegistrationStatus(t *testing.T) {
@@ -66,7 +67,7 @@ func TestContestService_GetPublicContests_RegistrationStatus(t *testing.T) {
 		{Contest: models.Contest{ID: 2}, RequestStatus: registrationStatusPtr(types.RegistrationRequestStatusPending)},
 		{Contest: models.Contest{ID: 3}, RequestStatus: registrationStatusPtr(types.RegistrationRequestStatusRejected)},
 		{Contest: models.Contest{ID: 4, EndAt: &past}},
-		{Contest: models.Contest{ID: 5, EndAt: &future}, CreatorName: testCreatorName, ParticipantCount: 3, TaskCount: 2},
+		{Contest: models.Contest{ID: 5, EndAt: &future, CreatedBy: 9}, CreatorName: testCreatorName, ParticipantCount: 3, TaskCount: 2},
 	}
 	cr.EXPECT().GetPublicContests(db, student.ID, types.ContestStatusOngoing, schemas.PaginationParams{Limit: 10, Offset: 0, Sort: "created_at:desc"}).Return(contests, int64(5), nil)
 
@@ -79,7 +80,7 @@ func TestContestService_GetPublicContests_RegistrationStatus(t *testing.T) {
 	assert.Equal(t, types.RegistrationStatusRejected, result.Items[2].RegistrationStatus)
 	assert.Equal(t, types.RegistrationStatusRegistrationClosed, result.Items[3].RegistrationStatus)
 	assert.Equal(t, types.RegistrationStatusCanRegister, result.Items[4].RegistrationStatus)
-	assert.Equal(t, testCreatorName, result.Items[4].Creator.Name)
+	assert.Equal(t, &schemas.UserInfo{Name: testCreatorName}, result.Items[4].Creator, "creator ID stays private")
 	assert.Equal(t, int64(3), result.Items[4].ParticipantCount)
 	assert.Equal(t, 5, result.Pagination.TotalItems)
 }

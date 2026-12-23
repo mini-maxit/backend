@@ -295,7 +295,7 @@ func (gs *groupService) GetUsers(db database.Database, currentUser schemas.User,
 
 	result := make([]schemas.User, len(users))
 	for i, user := range users {
-		result[i] = *UserToSchema(&user)
+		result[i] = *UserToSchemaWithoutAdminFields(&user)
 	}
 
 	return result, nil
@@ -309,13 +309,12 @@ func (gs *groupService) updateModel(model *models.Group, editInfo *schemas.EditG
 func GroupToSchemaDetailed(model *models.Group) *schemas.GroupDetailed {
 	users := make([]schemas.User, len(model.Users))
 	for i, user := range model.Users {
-		users[i] = *UserToSchema(&user)
+		users[i] = *UserToSchemaWithoutAdminFields(&user)
 	}
 
 	return &schemas.GroupDetailed{
 		ID:        model.ID,
 		Name:      model.Name,
-		CreatedBy: model.CreatedBy,
 		CreatedAt: model.CreatedAt,
 		UpdatedAt: model.UpdatedAt,
 		Users:     users,

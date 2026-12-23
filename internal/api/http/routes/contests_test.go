@@ -113,7 +113,6 @@ func TestGetContest(t *testing.T) {
 				ID:          1,
 				Name:        "Test Contest",
 				Description: "Test Description",
-				CreatedBy:   1,
 			},
 		}
 

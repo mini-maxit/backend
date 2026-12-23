@@ -305,6 +305,11 @@ func UserToInfoSchema(user *models.User) *schemas.UserInfo {
 	}
 }
 
+// UserToNameSchema is for responses that students can read about someone else.
+func UserToNameSchema(user *models.User) *schemas.UserInfo {
+	return &schemas.UserInfo{Name: user.Name, Surname: user.Surname}
+}
+
 func UserToSchema(user *models.User) *schemas.User {
 	return &schemas.User{
 		ID:        user.ID,
@@ -314,6 +319,12 @@ func UserToSchema(user *models.User) *schemas.User {
 		Role:      user.Role,
 		CreatedAt: user.CreatedAt,
 	}
+}
+
+// UserToSchemaWithoutAdminFields is for responses that non-admins can read.
+func UserToSchemaWithoutAdminFields(user *models.User) *schemas.User {
+	result := UserToSchema(user).WithoutAdminFields()
+	return &result
 }
 
 func (us *userService) updateModel(currentModel *models.User, updateInfo *schemas.UserEdit) {

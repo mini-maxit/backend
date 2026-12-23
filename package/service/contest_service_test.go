@@ -197,7 +197,6 @@ func TestContestService_GetMyContestResults(t *testing.T) {
 		result, err := cs.GetMyContestResults(db, currentUser, contestID)
 		require.NoError(t, err)
 		require.Len(t, result.TaskResults, 1)
-		assert.Equal(t, contest.CreatedBy, result.Contest.CreatedBy)
 		assert.Equal(t, "No Creator Preload", result.Contest.Name)
 	})
 }
@@ -427,6 +426,7 @@ func TestContestService_GetStartedTasksForContest(t *testing.T) {
 					ID:    1,
 					Title: testTaskTitle,
 					Author: models.User{
+						ID:   9,
 						Name: testCreatorName,
 					},
 				},
@@ -444,7 +444,7 @@ func TestContestService_GetStartedTasksForContest(t *testing.T) {
 		assert.Len(t, result, 1)
 		assert.Equal(t, int64(1), result[0].Task.ID)
 		assert.Equal(t, testTaskTitle, result[0].Task.Title)
-		assert.Equal(t, testCreatorName, result[0].Creator.Name)
+		assert.Equal(t, schemas.UserInfo{Name: testCreatorName}, result[0].Creator, "creator ID stays private")
 	})
 
 	t.Run("successful retrieval - user with edit permission", func(t *testing.T) {

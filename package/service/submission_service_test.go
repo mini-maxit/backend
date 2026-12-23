@@ -462,6 +462,56 @@ func TestGetSignedTestResultURLs(t *testing.T) {
 	}
 }
 
+func TestDiffURLIsHiddenFromStudents(t *testing.T) {
+	setup := setupSubmissionServiceTest(t)
+	defer setup.ctrl.Finish()
+
+	submission := models.Submission{
+		ID: 1, TaskID: 1, UserID: 1,
+		Result: &models.SubmissionResult{TestResults: []models.TestResult{{
+			StatusCode: types.TestResultStatusCodeOK,
+			StdoutFile: models.File{Path: "solution/1/1/1/stdout/1.out"},
+			StderrFile: models.File{Path: "solution/1/1/1/stderr/1.err"},
+			DiffFile:   models.File{Path: "solution/1/1/1/diff/1.diff"},
+		}}},
+	}
+	list := []models.Submission{submission}
+	setup.submissionRepository.EXPECT().Get(gomock.Any(), int64(1)).Return(&submission, nil).AnyTimes()
+	setup.submissionRepository.EXPECT().GetAllByUser(gomock.Any(), int64(1), gomock.Any()).Return(list, int64(1), nil).AnyTimes()
+	setup.submissionRepository.EXPECT().GetAllForTaskByUser(gomock.Any(), int64(1), int64(1), gomock.Any()).Return(list, int64(1), nil).AnyTimes()
+	setup.submissionRepository.EXPECT().GetAllForTeacher(gomock.Any(), int64(2), gomock.Any()).Return(list, int64(1), nil).AnyTimes()
+	setup.userService.EXPECT().IsTaskAssignedToUser(gomock.Any(), int64(1), int64(1)).Return(true, nil).AnyTimes()
+
+	student := &schemas.User{ID: 1, Role: types.UserRoleStudent}
+	teacher := &schemas.User{ID: 2, Role: types.UserRoleTeacher}
+	page := schemas.PaginationParams{Limit: 10}
+
+	detailed, err := setup.service.Get(nil, 1, student)
+	require.NoError(t, err)
+	all, err := setup.service.GetAll(nil, student, nil, nil, nil, page)
+	require.NoError(t, err)
+	forUser, err := setup.service.GetAllForUser(nil, 1, student, page)
+	require.NoError(t, err)
+	forTask, err := setup.service.GetAllForTask(nil, 1, student, page)
+	require.NoError(t, err)
+
+	for name, s := range map[string]schemas.Submission{
+		"Get":           detailed.Submission,
+		"GetAll":        all.Items[0],
+		"GetAllForUser": forUser.Items[0],
+		"GetAllForTask": forTask.Items[0],
+	} {
+		tr := s.Result.TestResults[0]
+		assert.Empty(t, tr.DiffURL, "%s must not give students the diff", name)
+		assert.NotEmpty(t, tr.StdoutURL, "%s must still give students their output", name)
+		assert.NotEmpty(t, tr.StderrURL, "%s must still give students their errors", name)
+	}
+
+	forTeacher, err := setup.service.GetAll(nil, teacher, nil, nil, nil, page)
+	require.NoError(t, err)
+	assert.NotEmpty(t, forTeacher.Items[0].Result.TestResults[0].DiffURL)
+}
+
 func TestGet(t *testing.T) {
 	setup := setupSubmissionServiceTest(t)
 	defer setup.ctrl.Finish()
@@ -737,7 +787,7 @@ func TestGetAllForTask(t *testing.T) {
 	})
 
 	t.Run("Teacher retrieves submissions for their task", func(t *testing.T) {
-		expectedTask := &schemas.TaskDetailed{ID: 1, CreatedBy: 2}
+		expectedTask := &schemas.TaskDetailed{ID: 1}
 		expectedSubmissions := []models.Submission{
 			{ID: 1, TaskID: 1, UserID: 1, Status: types.SubmissionStatusReceived},
 			{ID: 2, TaskID: 1, UserID: 2, Status: types.SubmissionStatusEvaluated},
@@ -759,7 +809,7 @@ func TestGetAllForTask(t *testing.T) {
 	})
 
 	t.Run("Teacher tries to retrieve submissions for a task they have no access to", func(t *testing.T) {
-		expectedTask := &schemas.TaskDetailed{ID: 1, CreatedBy: 2}
+		expectedTask := &schemas.TaskDetailed{ID: 1}
 		setup.taskService.EXPECT().Get(gomock.Any(), gomock.Any(), int64(1)).Return(expectedTask, nil).Times(1)
 		setup.accessControlService.EXPECT().CanUserAccess(gomock.Any(), types.ResourceTypeTask, int64(1), gomock.Any(), types.PermissionEdit).Return(errors.ErrForbidden).Times(1)
 		paginationParams := schemas.PaginationParams{Limit: 10, Offset: 0, Sort: testSortBySubmittedAtDesc}

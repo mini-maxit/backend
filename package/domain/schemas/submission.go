@@ -16,8 +16,8 @@ type Submission struct {
 	CheckedAt   time.Time              `json:"checkedAt"`
 	Language    LanguageConfig         `json:"language"`
 	FileURL     string                 `json:"fileUrl"`
-	Task        Task                   `json:"task"`
-	User        User                   `json:"user"`
+	Task        TaskInfo               `json:"task"`
+	User        UserInfo               `json:"user"`
 	Result      *SubmissionResult      `json:"result"`
 	Contest     *BaseContest           `json:"contest,omitempty"`
 }
@@ -45,27 +45,23 @@ type SubmissionShort struct {
 }
 
 type SubmissionResult struct {
-	ID           int64        `json:"id"`
-	SubmissionID int64        `json:"submissionId"`
-	Code         string       `json:"code"`
-	Message      string       `json:"message"`
-	CreatedAt    time.Time    `json:"createdAt"`
-	TestResults  []TestResult `json:"testResults"`
+	Code        string       `json:"code"`
+	Message     string       `json:"message"`
+	CreatedAt   time.Time    `json:"createdAt"`
+	TestResults []TestResult `json:"testResults"`
 }
 
 type TestResult struct {
-	ID                 int64    `json:"id"`
-	SubmissionResultID int64    `json:"submissionResultId"`
-	TestCaseID         int64    `json:"testCaseId"`
-	ExecutionTimeMs    *float64 `json:"executionTimeMs"`
-	PeakMemoryKB       *int64   `json:"peakMemoryKb"`
-	Passed             *bool    `json:"passed"`
-	ExitCode           *int     `json:"exitCode"`
-	Code               string   `json:"code"`
-	ErrorMessage       string   `json:"errorMessage"`
-	StdoutURL          string   `json:"stdoutUrl,omitempty"`
-	StderrURL          string   `json:"stderrUrl,omitempty"`
-	DiffURL            string   `json:"diffUrl,omitempty"`
+	ID              int64    `json:"id"`
+	ExecutionTimeMs *float64 `json:"executionTimeMs"`
+	PeakMemoryKB    *int64   `json:"peakMemoryKb"`
+	Passed          *bool    `json:"passed"`
+	ExitCode        *int     `json:"exitCode"`
+	Code            string   `json:"code"`
+	ErrorMessage    string   `json:"errorMessage"`
+	StdoutURL       string   `json:"stdoutUrl,omitempty"`
+	StderrURL       string   `json:"stderrUrl,omitempty"`
+	DiffURL         string   `json:"diffUrl,omitempty"`
 }
 
 // ContestTaskStats contains aggregated statistics for a task in a contest

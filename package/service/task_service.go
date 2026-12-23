@@ -141,8 +141,7 @@ func (ts *taskService) Get(db database.Database, currentUser *schemas.User, task
 		ID:             task.ID,
 		Title:          task.Title,
 		DescriptionURL: descriptionURL,
-		CreatedBy:      task.CreatedBy,
-		Creator:        *UserToInfoSchema(&task.Author),
+		Creator:        *UserToNameSchema(&task.Author),
 		CreatedAt:      task.CreatedAt,
 	}
 
@@ -497,14 +496,7 @@ func (ts *taskService) enrichTaskWithAttempts(
 	}
 
 	return &schemas.TaskWithAttempts{
-		Task: schemas.Task{
-			ID:        task.ID,
-			Title:     task.Title,
-			CreatedBy: task.CreatedBy,
-			Creator:   *UserToInfoSchema(&task.Author),
-			CreatedAt: task.CreatedAt,
-			UpdatedAt: task.UpdatedAt,
-		},
+		TaskInfo: *TaskToInfoSchema(task),
 		AttemptsSummary: schemas.AttemptsSummary{
 			BestScore:    bestScore,
 			AttemptCount: attemptCount,
@@ -563,7 +555,6 @@ func TaskToInfoSchema(model *models.Task) *schemas.TaskInfo {
 	return &schemas.TaskInfo{
 		ID:        model.ID,
 		Title:     model.Title,
-		CreatedBy: model.CreatedBy,
 		CreatedAt: model.CreatedAt,
 		UpdatedAt: model.UpdatedAt,
 	}

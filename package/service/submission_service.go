@@ -101,7 +101,7 @@ func (ss *submissionService) GetAll(
 		return nil, err
 	}
 
-	result := ss.modelsToSchemas(submissionModels)
+	result := ss.modelsToSchemas(submissionModels, user)
 	paginatedResult := schemas.NewPaginatedResult(result, paginationParams.Offset, paginationParams.Limit, totalCount)
 	return &paginatedResult, nil
 }
@@ -244,10 +244,10 @@ func (ss *submissionService) getUnfilteredSubmissions(
 	return submissionModels, totalCount, nil
 }
 
-func (ss *submissionService) modelsToSchemas(submissionModels []models.Submission) []schemas.Submission {
+func (ss *submissionService) modelsToSchemas(submissionModels []models.Submission, viewer *schemas.User) []schemas.Submission {
 	result := make([]schemas.Submission, len(submissionModels))
 	for i, submissionModel := range submissionModels {
-		result[i] = *ss.modelToSchema(&submissionModel)
+		result[i] = *ss.modelToSchema(&submissionModel, viewer)
 	}
 	return result
 }
@@ -284,7 +284,7 @@ func (ss *submissionService) Get(db database.Database, submissionID int64, user 
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate signed URL for submission file: %w", err)
 	}
-	submissionSchema := ss.modelToSchema(submissionModel)
+	submissionSchema := ss.modelToSchema(submissionModel, user)
 	submissionSchema.FileURL = fileURL
 	submission := schemas.SubmissionDetailed{
 		Submission: *submissionSchema,
@@ -328,7 +328,7 @@ func (ss *submissionService) GetAllForUser(
 
 	result := make([]schemas.Submission, len(submissionModels))
 	for i, submission := range submissionModels {
-		result[i] = *ss.modelToSchema(&submission)
+		result[i] = *ss.modelToSchema(&submission, currentUser)
 	}
 	paginatedResult := schemas.NewPaginatedResult(result, paginationParams.Offset, paginationParams.Limit, totalCount)
 
@@ -377,7 +377,7 @@ func (ss *submissionService) GetAllForTask(
 
 	result := make([]schemas.Submission, len(submissionModel))
 	for i, submission := range submissionModel {
-		result[i] = *ss.modelToSchema(&submission)
+		result[i] = *ss.modelToSchema(&submission, user)
 	}
 	paginatedResult := schemas.NewPaginatedResult(result, paginationParams.Offset, paginationParams.Limit, totalCount)
 
@@ -422,7 +422,7 @@ func (ss *submissionService) GetAllForContest(
 
 	result := []schemas.Submission{}
 	for _, submission := range submissionModels {
-		result = append(result, *ss.modelToSchema(&submission))
+		result = append(result, *ss.modelToSchema(&submission, user))
 	}
 	paginatedResult := schemas.NewPaginatedResult(result, paginationParams.Offset, paginationParams.Limit, totalCount)
 	return &paginatedResult, nil
@@ -770,7 +770,7 @@ func NewSubmissionService(
 	return service
 }
 
-func (ss *submissionService) testResultsModelToSchema(testResults []models.TestResult) []schemas.TestResult {
+func (ss *submissionService) testResultsModelToSchema(testResults []models.TestResult, viewer *schemas.User) []schemas.TestResult {
 	var result []schemas.TestResult
 	for _, testResult := range testResults {
 		var executionTimeMs *float64 = nil
@@ -778,18 +778,21 @@ func (ss *submissionService) testResultsModelToSchema(testResults []models.TestR
 			v := (*testResult.ExecutionTimeS * 1000)
 			executionTimeMs = &v
 		}
+		// The diff contains the expected output, so students must not get it.
+		var diffURL string
+		if viewer.Role == types.UserRoleTeacher || viewer.Role == types.UserRoleAdmin {
+			diffURL = ss.signedFileURL(testResult.DiffFile.Path)
+		}
 		result = append(result, schemas.TestResult{
-			ID:                 testResult.ID,
-			SubmissionResultID: testResult.SubmissionResultID,
-			TestCaseID:         testResult.TestCaseID,
-			ExecutionTimeMs:    executionTimeMs,
-			PeakMemoryKB:       testResult.PeakMemoryKB,
-			Passed:             testResult.Passed,
-			Code:               testResult.StatusCode.String(),
-			ErrorMessage:       testResult.ErrorMessage,
-			StdoutURL:          ss.signedFileURL(testResult.StdoutFile.Path),
-			StderrURL:          ss.signedFileURL(testResult.StderrFile.Path),
-			DiffURL:            ss.signedFileURL(testResult.DiffFile.Path),
+			ID:              testResult.ID,
+			ExecutionTimeMs: executionTimeMs,
+			PeakMemoryKB:    testResult.PeakMemoryKB,
+			Passed:          testResult.Passed,
+			Code:            testResult.StatusCode.String(),
+			ErrorMessage:    testResult.ErrorMessage,
+			StdoutURL:       ss.signedFileURL(testResult.StdoutFile.Path),
+			StderrURL:       ss.signedFileURL(testResult.StderrFile.Path),
+			DiffURL:         diffURL,
 		})
 	}
 	return result
@@ -808,28 +811,25 @@ func (ss *submissionService) signedFileURL(path string) string {
 	return signed
 }
 
-func (ss *submissionService) resultModelToSchema(result *models.SubmissionResult) *schemas.SubmissionResult {
+func (ss *submissionService) resultModelToSchema(result *models.SubmissionResult, viewer *schemas.User) *schemas.SubmissionResult {
 	if result == nil {
 		return nil
 	}
 	return &schemas.SubmissionResult{
-		ID:           result.ID,
-		SubmissionID: result.SubmissionID,
-		Code:         result.Code.String(),
-		Message:      result.Message,
-		CreatedAt:    result.CreatedAt,
-		TestResults:  ss.testResultsModelToSchema(result.TestResults),
+		Code:        result.Code.String(),
+		Message:     result.Message,
+		CreatedAt:   result.CreatedAt,
+		TestResults: ss.testResultsModelToSchema(result.TestResults, viewer),
 	}
 }
 
-func (ss *submissionService) modelToSchema(submission *models.Submission) *schemas.Submission {
+func (ss *submissionService) modelToSchema(submission *models.Submission, viewer *schemas.User) *schemas.Submission {
 	var contest *schemas.BaseContest
 	if submission.ContestID != nil && submission.Contest != nil {
 		contest = &schemas.BaseContest{
 			ID:          submission.Contest.ID,
 			Name:        submission.Contest.Name,
 			Description: submission.Contest.Description,
-			CreatedBy:   submission.Contest.CreatedBy,
 			StartAt:     submission.Contest.StartAt,
 			EndAt:       submission.Contest.EndAt,
 		}
@@ -854,9 +854,9 @@ func (ss *submissionService) modelToSchema(submission *models.Submission) *schem
 		SubmittedAt: submission.SubmittedAt,
 		CheckedAt:   submission.CheckedAt,
 		Language:    *LanguageToSchema(&submission.Language),
-		Task:        *TaskToSchema(&submission.Task),
-		User:        *UserToSchema(&submission.User),
-		Result:      ss.resultModelToSchema(submission.Result),
+		Task:        *TaskToInfoSchema(&submission.Task),
+		User:        *UserToInfoSchema(&submission.User),
+		Result:      ss.resultModelToSchema(submission.Result, viewer),
 		FileURL:     fileURL,
 		Contest:     contest}
 }

@@ -5,7 +5,6 @@ import "time"
 type GroupDetailed struct {
 	ID        int64     `json:"id"`
 	Name      string    `json:"name"`
-	CreatedBy int64     `json:"createdBy"`
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
 	Tasks     []Task    `json:"tasks"`
@@ -15,7 +14,7 @@ type GroupDetailed struct {
 type Group struct {
 	ID        int64     `json:"id"`
 	Name      string    `json:"name"`
-	CreatedBy int64     `json:"createdBy"`
+	CreatedBy int64     `json:"-"`
 	Creator   *UserInfo `json:"creator,omitempty"`
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`

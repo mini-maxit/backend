@@ -147,7 +147,7 @@ func TestGetTask(t *testing.T) {
 
 	taskID := int64(7)
 	contestID := int64(5)
-	taskModel := &models.Task{ID: taskID, Title: testTaskTitle, CreatedBy: adminUser.ID}
+	taskModel := &models.Task{ID: taskID, Title: testTaskTitle, CreatedBy: adminUser.ID, Author: models.User{ID: adminUser.ID, Name: testCreatorName}}
 
 	t.Run("collaborator can get", func(t *testing.T) {
 		tr.EXPECT().Get(db, taskID).Return(taskModel, nil).Times(1)
@@ -178,6 +178,7 @@ func TestGetTask(t *testing.T) {
 
 		taskResp, err := ts.Get(db, studentUser, taskID)
 		require.NoError(t, err)
+		assert.Equal(t, schemas.UserInfo{Name: testCreatorName}, taskResp.Creator, "creator ID stays private")
 		assert.Equal(t, taskID, taskResp.ID)
 	})
 

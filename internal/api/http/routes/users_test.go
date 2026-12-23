@@ -7,7 +7,9 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/gorilla/mux"
 	"github.com/mini-maxit/backend/internal/api/http/httputils"
@@ -121,7 +123,20 @@ func TestGetAllUsers(t *testing.T) {
 		response := &httputils.APIResponse[schemas.PaginatedResult[[]schemas.User]]{}
 		err = json.Unmarshal(bodyBytes, response)
 		require.NoError(t, err)
-		assert.Equal(t, expectedUsers, response.Data.Items)
+		require.Len(t, response.Data.Items, 2)
+		assert.Equal(t, testUser1Email, response.Data.Items[0].Email)
+		assert.NotContains(t, string(bodyBytes), `"role"`, "teachers do not see roles")
+	})
+
+	t.Run("Admin sees roles", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		ctx := context.WithValue(req.Context(), httputils.UserKey, schemas.User{ID: 1, Role: types.UserRoleAdmin})
+		ctx = context.WithValue(ctx, httputils.QueryParamsKey, map[string]any{})
+		us.EXPECT().GetAll(gomock.Any(), gomock.Any(), "", "", false).
+			Return(schemas.NewPaginatedResult([]schemas.User{{ID: 2, Role: types.UserRoleTeacher}}, 0, 0, 1), nil).Times(1)
+		w := httptest.NewRecorder()
+		httputils.MockDatabaseMiddleware(http.HandlerFunc(route.GetAllUsers), db).ServeHTTP(w, req.WithContext(ctx))
+		assert.Contains(t, w.Body.String(), `"role":"teacher"`)
 	})
 
 	t.Run("Passes search and role filters", func(t *testing.T) {
@@ -197,6 +212,30 @@ func TestGetAllUsers(t *testing.T) {
 		httputils.MockDatabaseMiddleware(http.HandlerFunc(route.GetAllUsers), db).ServeHTTP(w, req.WithContext(ctx))
 		assert.Equal(t, http.StatusForbidden, w.Code)
 	})
+}
+
+func TestGetUserByID_RoleVisibility(t *testing.T) {
+	us := mock_service.NewMockUserService(gomock.NewController(t))
+	route := routes.NewUserRoute(us)
+	for name, tc := range map[string]struct {
+		viewer  schemas.User
+		visible bool
+	}{
+		"admin":         {schemas.User{ID: 1, Role: types.UserRoleAdmin}, true},
+		"own account":   {schemas.User{ID: 2, Role: types.UserRoleStudent}, true},
+		"other teacher": {schemas.User{ID: 3, Role: types.UserRoleTeacher}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			us.EXPECT().Get(gomock.Any(), int64(2)).Return(&schemas.User{ID: 2, Role: types.UserRoleStudent, CreatedAt: time.Now()}, nil).Times(1)
+			req := SetPathValue(httptest.NewRequest(http.MethodGet, "/2", nil), "id", "2")
+			req = req.WithContext(context.WithValue(req.Context(), httputils.UserKey, tc.viewer))
+			w := httptest.NewRecorder()
+			httputils.MockDatabaseMiddleware(http.HandlerFunc(route.GetUserByID), &testutils.MockDatabase{}).ServeHTTP(w, req)
+			assert.Equal(t, http.StatusOK, w.Code)
+			assert.Equal(t, tc.visible, strings.Contains(w.Body.String(), `"role"`))
+			assert.Equal(t, tc.visible, strings.Contains(w.Body.String(), `"createdAt"`))
+		})
+	}
 }
 
 func TestGetUserByID(t *testing.T) {

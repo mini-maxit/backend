@@ -300,9 +300,8 @@ func TestGetGroup(t *testing.T) {
 
 	t.Run("Success", func(t *testing.T) {
 		group := schemas.GroupDetailed{
-			ID:        1,
-			Name:      testGroupName,
-			CreatedBy: 1,
+			ID:   1,
+			Name: testGroupName,
 		}
 		gs.EXPECT().Get(gomock.Any(), gomock.Any(), int64(1)).Return(&group, nil).Times(1)
 

@@ -10,7 +10,6 @@ type BaseContest struct {
 	ID          int64      `json:"id"`
 	Name        string     `json:"name"`
 	Description string     `json:"description"`
-	CreatedBy   int64      `json:"createdBy"`
 	StartAt     time.Time  `json:"startAt"`
 	EndAt       *time.Time `json:"endAt"`
 }
