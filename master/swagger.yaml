@@ -2628,7 +2628,8 @@ paths:
       tags:
       - contests-management
     get:
-      description: Get all tasks associated with a specific contest with pagination
+      description: Get tasks associated with a specific contest with pagination. Participants
+        only get tasks that have started
       parameters:
       - description: Contest ID
         in: path
@@ -3148,7 +3149,8 @@ paths:
   /contests/{id}/results/my:
     get:
       description: Get results of the current user for a given contest, including
-        attempt count, best result, and best submission ID for each task
+        attempt count, best result, and best submission ID for each task. Participants
+        only get tasks that have started
       parameters:
       - description: Contest ID
         in: path
@@ -3281,7 +3283,8 @@ paths:
   /contests/{id}/tasks/user-statistics:
     get:
       description: Get tasks associated with a specific contest including best score
-        and attempt count for the current user
+        and attempt count for the current user. Participants only get tasks that have
+        started
       parameters:
       - description: Contest ID
         in: path
@@ -3740,6 +3743,10 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/httputils.APIResponse-array_schemas_LanguageConfig'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/httputils.APIError'
         "500":
           description: Internal Server Error
           schema:
@@ -3765,6 +3772,10 @@ paths:
             $ref: '#/definitions/httputils.APIResponse-httputils_MessageResponse'
         "400":
           description: Bad Request
+          schema:
+            $ref: '#/definitions/httputils.APIError'
+        "403":
+          description: Forbidden
           schema:
             $ref: '#/definitions/httputils.APIError'
         "404":
