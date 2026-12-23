@@ -8,6 +8,7 @@ import (
 	"github.com/gorilla/mux"
 	"github.com/mini-maxit/backend/internal/api/http/httputils"
 	_ "github.com/mini-maxit/backend/package/domain/schemas"
+	"github.com/mini-maxit/backend/package/domain/types"
 	"github.com/mini-maxit/backend/package/service"
 	"github.com/mini-maxit/backend/package/utils"
 	"go.uber.org/zap"
@@ -29,11 +30,16 @@ type languagesManagementRoute struct {
 //	@Summary		Get all languages
 //	@Description	Get all language configurations including visibility state
 //	@Produce		json
+//	@Failure		403	{object}	httputils.APIError
 //	@Failure		500	{object}	httputils.APIError
 //	@Success		200	{object}	httputils.APIResponse[[]schemas.LanguageConfig]
 //	@Router			/languages-management/languages [get]
 func (lr *languagesManagementRoute) GetAllLanguages(w http.ResponseWriter, r *http.Request) {
 	db := httputils.GetDatabase(r)
+	if err := utils.ValidateRoleAccess(httputils.GetCurrentUser(r).Role, []types.UserRole{types.UserRoleAdmin}); err != nil {
+		httputils.HandleServiceError(w, err, db, lr.logger)
+		return
+	}
 
 	languages, err := lr.languageService.GetAll(db)
 	if err != nil {
@@ -52,11 +58,18 @@ func (lr *languagesManagementRoute) GetAllLanguages(w http.ResponseWriter, r *ht
 //	@Produce		json
 //	@Param			id	path		int	true	"Language ID"
 //	@Failure		400	{object}	httputils.APIError
+//	@Failure		403	{object}	httputils.APIError
 //	@Failure		404	{object}	httputils.APIError
 //	@Failure		500	{object}	httputils.APIError
 //	@Success		200	{object}	httputils.APIResponse[httputils.MessageResponse]
 //	@Router			/languages-management/languages/{id} [patch]
 func (lr *languagesManagementRoute) ToggleLanguageVisibility(w http.ResponseWriter, r *http.Request) {
+	db := httputils.GetDatabase(r)
+	if err := utils.ValidateRoleAccess(httputils.GetCurrentUser(r).Role, []types.UserRole{types.UserRoleAdmin}); err != nil {
+		httputils.HandleServiceError(w, err, db, lr.logger)
+		return
+	}
+
 	languageIDStr := httputils.GetPathValue(r, "id")
 	if languageIDStr == "" {
 		httputils.ReturnError(w, http.StatusBadRequest, "Language ID is required.")
@@ -68,8 +81,6 @@ func (lr *languagesManagementRoute) ToggleLanguageVisibility(w http.ResponseWrit
 		httputils.ReturnError(w, http.StatusBadRequest, "Invalid language ID.")
 		return
 	}
-
-	db := httputils.GetDatabase(r)
 
 	err = lr.languageService.ToggleLanguageVisibility(db, languageID)
 	if err != nil {

@@ -45,10 +45,10 @@ type ContestRepository interface {
 	Delete(db database.Database, contestID int64) error
 	// IsUserParticipant checks if user is already a participant
 	IsUserParticipant(db database.Database, contestID int64, userID int64) (bool, error)
-	// GetTasksForContest retrieves all tasks assigned to a contest
-	GetTasksForContest(db database.Database, contestID int64) ([]models.Task, error)
-	// GetContestTasksWithSettings retrieves contest-task relations with timing flags and associated task (paginated)
-	GetContestTasksWithSettings(db database.Database, contestID int64, pagination types.PaginationParams, search string) ([]models.ContestTask, int64, error)
+	// GetTasksForContest retrieves tasks assigned to a contest, without the ones that have not started if startedOnly is set
+	GetTasksForContest(db database.Database, contestID int64, startedOnly bool) ([]models.Task, error)
+	// GetContestTasksWithSettings retrieves contest-task relations with timing flags and associated task (paginated), without the ones that have not started if startedOnly is set
+	GetContestTasksWithSettings(db database.Database, contestID int64, startedOnly bool, pagination types.PaginationParams, search string) ([]models.ContestTask, int64, error)
 	// GetStartedContestTasksWithSettings retrieves already-started contest-task relations with timing flags and associated task
 	GetStartedContestTasksWithSettings(db database.Database, contestID int64) ([]models.ContestTask, error)
 	// GetTasksForContestWithStats retrieves all tasks assigned to a contest with submission statistics for a user
@@ -384,7 +384,7 @@ func (cr *contestRepository) IsUserParticipant(db database.Database, contestID i
 }
 
 // GetContestTasksWithSettings retrieves contest-task relations (with timing flags) and preloads the associated Task
-func (cr *contestRepository) GetContestTasksWithSettings(db database.Database, contestID int64, pagination types.PaginationParams, search string) ([]models.ContestTask, int64, error) {
+func (cr *contestRepository) GetContestTasksWithSettings(db database.Database, contestID int64, startedOnly bool, pagination types.PaginationParams, search string) ([]models.ContestTask, int64, error) {
 	tx := db.GetInstance()
 	var relations []models.ContestTask
 	var totalCount int64
@@ -395,6 +395,10 @@ func (cr *contestRepository) GetContestTasksWithSettings(db database.Database, c
 	base := tx.Unscoped().Model(&models.ContestTask{}).
 		Joins(fmt.Sprintf("JOIN %s ON %s.id = %s.task_id", taskTable, taskTable, contestTaskTable)).
 		Where(fmt.Sprintf("%s.contest_id = ?", contestTaskTable), contestID)
+
+	if startedOnly {
+		base = base.Where(fmt.Sprintf("%s.start_at <= now()", contestTaskTable))
+	}
 
 	if search != "" {
 		base = base.Where(fmt.Sprintf("%s.title ILIKE ?", taskTable), utils.ContainsPattern(search))
@@ -462,12 +466,16 @@ func (cr *contestRepository) GetStartedContestTasksWithSettings(db database.Data
 	return relations, nil
 }
 
-func (cr *contestRepository) GetTasksForContest(db database.Database, contestID int64) ([]models.Task, error) {
+func (cr *contestRepository) GetTasksForContest(db database.Database, contestID int64, startedOnly bool) ([]models.Task, error) {
 	tx := db.GetInstance()
 	var tasks []models.Task
-	err := tx.Model(&models.Task{}).
+	query := tx.Model(&models.Task{}).
 		Joins(fmt.Sprintf("JOIN %s ON contest_tasks.task_id = tasks.id", database.ResolveTableName(tx, &models.ContestTask{}))).
-		Where("contest_tasks.contest_id = ?", contestID).
+		Where("contest_tasks.contest_id = ?", contestID)
+	if startedOnly {
+		query = query.Where("contest_tasks.start_at <= now()")
+	}
+	err := query.
 		Order("contest_tasks.position ASC, tasks.id ASC").
 		Find(&tasks).Error
 	if err != nil {

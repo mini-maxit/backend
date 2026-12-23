@@ -88,7 +88,7 @@ func TestContestService_GetMyContestResults(t *testing.T) {
 
 		cr.EXPECT().Get(db, contestID).Return(contest, nil).Times(1)
 		expectContestAccess(cr, acs, db, contestID, currentUser, true)
-		cr.EXPECT().GetTasksForContest(db, contestID).Return([]models.Task{}, nil).Times(1)
+		cr.EXPECT().GetTasksForContest(db, contestID, true).Return([]models.Task{}, nil).Times(1)
 		sr.EXPECT().GetAllTaskStatsForContestUser(db, contestID, currentUser.ID).Return([]repository.TaskUserSubmissionStats{}, nil).Times(1)
 
 		result, err := cs.GetMyContestResults(db, currentUser, contestID)
@@ -113,7 +113,7 @@ func TestContestService_GetMyContestResults(t *testing.T) {
 
 		cr.EXPECT().Get(db, contestID).Return(contest, nil).Times(1)
 		expectContestAccess(cr, acs, db, contestID, currentUser, true)
-		cr.EXPECT().GetTasksForContest(db, contestID).Return(tasks, nil).Times(1)
+		cr.EXPECT().GetTasksForContest(db, contestID, true).Return(tasks, nil).Times(1)
 		stats := []repository.TaskUserSubmissionStats{
 			{TaskID: task.ID, AttemptCount: 0, BestScore: 0, BestSubmissionID: nil},
 		}
@@ -143,7 +143,7 @@ func TestContestService_GetMyContestResults(t *testing.T) {
 
 		cr.EXPECT().Get(db, contestID).Return(contest, nil).Times(1)
 		expectContestAccess(cr, acs, db, contestID, currentUser, true)
-		cr.EXPECT().GetTasksForContest(db, contestID).Return(tasks, nil).Times(1)
+		cr.EXPECT().GetTasksForContest(db, contestID, true).Return(tasks, nil).Times(1)
 
 		bestSub1 := int64(1001)
 		bestSub2 := int64(1002)
@@ -188,7 +188,7 @@ func TestContestService_GetMyContestResults(t *testing.T) {
 
 		cr.EXPECT().Get(db, contestID).Return(contest, nil).Times(1)
 		expectContestAccess(cr, acs, db, contestID, currentUser, true)
-		cr.EXPECT().GetTasksForContest(db, contestID).Return(tasks, nil).Times(1)
+		cr.EXPECT().GetTasksForContest(db, contestID, true).Return(tasks, nil).Times(1)
 		stats := []repository.TaskUserSubmissionStats{
 			{TaskID: task.ID, AttemptCount: 1, BestScore: 100.0, BestSubmissionID: nil},
 		}

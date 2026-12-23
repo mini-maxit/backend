@@ -450,7 +450,7 @@ func (cr *contestsManagementRouteImpl) UpdateTaskInContest(w http.ResponseWriter
 //
 //	@Tags			contests-management
 //	@Summary		Get tasks for a contest
-//	@Description	Get all tasks associated with a specific contest with pagination
+//	@Description	Get tasks associated with a specific contest with pagination. Participants only get tasks that have started
 //
 //	@Produce		json
 //	@Param			id		path		int		true	"Contest ID"

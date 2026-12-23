@@ -442,7 +442,7 @@ func TestContestService_GetTaskProgressForContest(t *testing.T) {
 	contest := &models.Contest{ID: 1}
 	f.cr.EXPECT().Get(f.db, int64(1)).Return(contest, nil)
 	expectContestAccess(f.cr, f.acs, f.db, 1, student, true)
-	f.cr.EXPECT().GetTasksForContest(f.db, int64(1)).Return([]models.Task{{ID: 9, Title: "A"}, {ID: 10, Title: "B"}}, nil)
+	f.cr.EXPECT().GetTasksForContest(f.db, int64(1), true).Return([]models.Task{{ID: 9, Title: "A"}, {ID: 10, Title: "B"}}, nil)
 	f.sr.EXPECT().GetBestScoreForTaskByUser(f.db, int64(1), int64(9), student.ID).Return(80.0, nil)
 	f.sr.EXPECT().GetAttemptCountForTaskByUser(f.db, int64(1), int64(9), student.ID).Return(3, nil)
 	f.sr.EXPECT().GetBestScoreForTaskByUser(f.db, int64(1), int64(10), student.ID).Return(0.0, stderrors.New("db"))
@@ -460,8 +460,8 @@ func TestContestService_GetTasksForContest(t *testing.T) {
 		f := newContestFixture(t)
 		f.cr.EXPECT().Get(f.db, int64(1)).Return(&models.Contest{ID: 1}, nil)
 		expectContestAccess(f.cr, f.acs, f.db, 1, student, true)
-		f.cr.EXPECT().GetContestTasksWithSettings(f.db, int64(1), gomock.Any(), "q").DoAndReturn(
-			func(_ any, _ int64, p schemas.PaginationParams, _ string) ([]models.ContestTask, int64, error) {
+		f.cr.EXPECT().GetContestTasksWithSettings(f.db, int64(1), true, gomock.Any(), "q").DoAndReturn(
+			func(_ any, _ int64, _ bool, p schemas.PaginationParams, _ string) ([]models.ContestTask, int64, error) {
 				assert.Equal(t, "position:asc", p.Sort)
 				return []models.ContestTask{{TaskID: 9, Position: 1, Task: models.Task{ID: 9, Title: "A"}}}, 1, nil
 			})
@@ -477,6 +477,27 @@ func TestContestService_GetTasksForContest(t *testing.T) {
 		_, err := f.cs.GetTasksForContest(f.db, student, 1, schemas.PaginationParams{Limit: 10}, "")
 		require.ErrorIs(t, err, errors.ErrNotFound)
 	})
+}
+
+func TestContestService_CollaboratorsAndAdminsGetUpcomingTasks(t *testing.T) {
+	contest := &models.Contest{ID: 1}
+	for _, user := range []*schemas.User{teacher, {ID: 1, Role: types.UserRoleAdmin}} {
+		t.Run(string(user.Role), func(t *testing.T) {
+			f := newContestFixture(t)
+			f.cr.EXPECT().Get(f.db, int64(1)).Return(contest, nil).AnyTimes()
+			f.acs.EXPECT().CanUserAccess(f.db, types.ResourceTypeContest, int64(1), user, types.PermissionEdit).Return(nil).Times(3)
+			f.cr.EXPECT().GetTasksForContest(f.db, int64(1), false).Return(nil, nil).Times(2)
+			f.cr.EXPECT().GetContestTasksWithSettings(f.db, int64(1), false, gomock.Any(), "").Return(nil, int64(0), nil)
+			f.sr.EXPECT().GetAllTaskStatsForContestUser(f.db, int64(1), user.ID).Return(nil, nil)
+
+			_, err := f.cs.GetTaskProgressForContest(f.db, user, 1)
+			require.NoError(t, err)
+			_, err = f.cs.GetMyContestResults(f.db, user, 1)
+			require.NoError(t, err)
+			_, err = f.cs.GetTasksForContest(f.db, user, 1, schemas.PaginationParams{Limit: 10}, "")
+			require.NoError(t, err)
+		})
+	}
 }
 
 func TestContestService_Participants(t *testing.T) {
