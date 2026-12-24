@@ -8,7 +8,7 @@ RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 GOOS=linux go build -o backend.o cmd/app/main.go
 
-FROM alpine/curl:8.23.0
+FROM alpine/curl:8.24.0
 
 WORKDIR /app
 
